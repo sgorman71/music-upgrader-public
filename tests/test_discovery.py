@@ -12,7 +12,9 @@ class DiscoveryTests(unittest.TestCase):
     def test_unique_match(self):self.assertEqual(self.match()['state'],'matched')
     def test_ambiguous(self):self.assertEqual(self.match(2)['state'],'needs_review')
     def test_track_title_mismatch(self):self.assertEqual(self.match(title='Other')['state'],'needs_review')
-    def test_duration_mismatch(self):self.assertEqual(self.match(delta=3000)['state'],'needs_review')
+    def test_duration_is_informational(self):
+        for delta in (None,0,3000,600000):
+            self.assertEqual(self.match(delta=delta)['state'],'matched')
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):

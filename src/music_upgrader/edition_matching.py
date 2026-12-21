@@ -43,8 +43,6 @@ def match_editions(automation, source, library, suggested_id=None):
             if not left or not right:reasons.append('Track missing at '+position);continue
             if track_title(left.get('title'))!=track_title(right.get('title')):reasons.append('Track title differs at '+position)
             if label(left.get('version'))!=label(right.get('version')):reasons.append('Track version differs at '+position)
-            if row['delta_ms'] is None:reasons.append('Duration missing at '+position)
-            elif abs(row['delta_ms'])>2000:reasons.append('Duration differs by more than 2 seconds at '+position)
         if not reasons:matches.append(tidal)
     if not complete:reason='Search incomplete; review remaining Tidal results.'
     elif len(matches)>1:reason='Multiple editions pass matching; choose a Tidal edition.'

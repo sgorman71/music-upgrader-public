@@ -42,5 +42,10 @@ class EditionMatchingTests(unittest.TestCase):
         result=self.run_match({0:{'items':[self.item()],'total':1}},issues=['Lossless unavailable for this edition'],title='Other',delta=2001)
         reasons=result['matching_diagnostics']['candidates'][0]['reasons']
         self.assertIn('Lossless unavailable for this edition',reasons)
-        self.assertTrue(any('Track title' in x for x in reasons));self.assertTrue(any('Duration' in x for x in reasons))
+        self.assertTrue(any('Track title' in x for x in reasons));self.assertFalse(any('Duration' in x for x in reasons))
         self.assertEqual(result['state'],'needs_review')
+
+    def test_missing_and_extreme_durations_do_not_block_title_match(self):
+        for delta in (None,2001,900000,-900000):
+            result=self.run_match({0:{'items':[self.item()],'total':1}},delta=delta)
+            self.assertEqual(result['state'],'matched')
