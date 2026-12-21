@@ -283,7 +283,7 @@ class MetadataService:
                 issues.append('Library track/file coverage differs')
             if len(releases) != 1:
                 issues.append('Tracked library release is ambiguous')
-            if any((not f['bits'] or not f['sample_rate_hz'] or (not f['channels']) for f in files)):
+            if any(((not f['bits'] and str(f.get('codec') or '').casefold() != 'aac') or not f['sample_rate_hz'] or (not f['channels']) for f in files)):
                 issues.append('Some library file properties are unknown')
             result.update(kind='library', tracks=tracks, files=sorted(files, key=lambda f: f['id']), tracked_release=release, release_ambiguous=len(releases) != 1, issues=issues, complete=True, observed_at=int(time.time() * 1000))
             return result

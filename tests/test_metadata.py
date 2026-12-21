@@ -17,6 +17,16 @@ class Catalog:
 
 class MetadataTests(unittest.TestCase):
  def setUp(self):self.library=Library();self.catalog=Catalog();self.service=MetadataService(self.library,self.catalog)
+ def test_aac_missing_bit_depth_does_not_block_but_other_missing_properties_do(self):
+  for codec,rate,channels,blocked in [('AAC','44.1kHz',2,False),('FLAC','44.1kHz',2,True),('','44.1kHz',2,True),('AAC',None,2,True),('AAC','44.1kHz',None,True)]:
+   with self.subTest(codec=codec,rate=rate,channels=channels):
+    self.library.track_files=lambda aid:[{'id':5,'mediaInfo':{'audioCodec':codec,'audioSampleRate':rate,'audioChannels':channels}}]
+    result=MetadataService(self.library,self.catalog).library_snapshot(2)
+    self.assertEqual('Some library file properties are unknown' in result['issues'],blocked)
+    self.assertIsNone(result['files'][0]['bits'])
+    from music_upgrader.planning import PlanningService
+    comparison=PlanningService.compare(result,MetadataService(self.library,self.catalog).tidal_snapshot(7))
+    self.assertEqual(comparison['requires_review'],blocked)
  def test_normalized_allowlisted_complete_observations(self):
   self.assertEqual(self.service.artists(),[{'id':1,'name':'Artist'}])
   a=self.service.library_snapshot(2)

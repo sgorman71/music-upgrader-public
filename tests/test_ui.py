@@ -71,6 +71,17 @@ class BrowserFlowTests(unittest.TestCase):
         self.assertIn("<th>Previous result</th>",page)
         self.assertIn('name="add_ids"',page)
 
+    def test_selected_edition_shows_actual_blockers_and_direct_review_link(self):
+        plan=Planning(None,None).plan('plan')
+        plan['albums'][0].update(state='review_required', confirmation={'tidal':{'id':11,'title':'Album'}, 'issues':['Some library file properties are unknown'], 'edition_intent':'same_edition'}, match={'state':'needs_review','reason':'Old automatic matching explanation'})
+        with patch.object(Planning,'plan',return_value=plan):
+            html=self.client.get('/plans/plan').text
+        self.assertIn('Edition selected — review blocked readiness',html)
+        self.assertIn('Some library file properties are unknown',html)
+        self.assertIn('/plans/plan/albums/7/editions/11',html)
+        self.assertIn('Review blocking details',html)
+        self.assertNotIn('Old automatic matching explanation',html)
+
     def test_api_unknown_fields_and_csrf(self):
         self.assertEqual(self.client.post('/selection').status_code,403)
         response=self.client.post('/api/v1/plans',json={'album_ids':[7],'execute':True},headers={'Authorization':'Bearer cli-token'})
