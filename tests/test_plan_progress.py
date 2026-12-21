@@ -66,7 +66,7 @@ class PlanProgressTests(unittest.TestCase):
                 db.execute("UPDATE run_albums SET state='review_required' WHERE album_id=?", (aid,))
             db.execute("UPDATE download_authorizations SET state='complete'")
         status = self.acquisition.status(self.plan['id'])
-        self.assertEqual(status['summary'], {'total': 3, 'verified': 2, 'ready': 1, 'matching': 0, 'needs_choice': 0})
+        self.assertEqual(status['summary'], {'total': 3, 'verified': 2, 'ready': 1, 'matching': 0, 'needs_choice': 0, 'no_upgrade': 0})
         page = self.client.get(self.path, headers=self.auth).text
         self.assertIn('2 of 3 verified · 1 ready', page)
         self.assertIn('data-album-id="3"', page)

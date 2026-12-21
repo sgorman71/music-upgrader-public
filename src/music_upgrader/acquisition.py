@@ -113,11 +113,13 @@ class AcquisitionService:
                 for track in job['report'].get('tracks',[]):track['baseline']=baselines.get((track.get('disc'),track.get('number')), {})
         latest = {job['album_id']: job for job in jobs}
         summary = {'total': len(plan['albums']), 'verified': sum(job['state'] == 'complete' for job in latest.values()),
-                   'ready': 0, 'matching': 0, 'needs_choice': 0}
+                   'ready': 0, 'matching': 0, 'needs_choice': 0, 'no_upgrade': 0}
         for album in plan['albums']:
             if album['album_id'] in latest:
                 continue
-            if not album.get('confirmation') and (album.get('match') or {}).get('state') == 'pending':
+            if not album.get('confirmation') and (album.get('match') or {}).get('state') == 'no_upgrade':
+                summary['no_upgrade'] += 1
+            elif not album.get('confirmation') and (album.get('match') or {}).get('state') == 'pending':
                 summary['matching'] += 1
             elif album['state'] == 'confirmed' and not album['confirmation_stale'] and lossless_availability(album['confirmation']['tidal']) != 'unavailable':
                 summary['ready'] += 1

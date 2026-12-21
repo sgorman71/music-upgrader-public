@@ -9,11 +9,11 @@ class EditionMatchingTests(unittest.TestCase):
         def search(query,offset=0):
             self.offsets.append(offset);return pages[offset]
         self.auto=SimpleNamespace(planning=SimpleNamespace(compare=lambda l,t:{'requires_review':bool(issues),'issues':issues or [],'rows':[{'disc':1,'number':1,'library':{'title':'Song'},'tidal':{'title':title},'delta_ms':delta}]}))
-        source=SimpleNamespace(search_editions=search,tidal_snapshot=lambda tid:{'id':tid})
-        return match_editions(self.auto,source,{'artist':'Artist','title':'Album'})
+        source=SimpleNamespace(search_editions=search,tidal_snapshot=lambda tid:{'id':tid,'catalog_quality':'LOSSLESS'})
+        return match_editions(self.auto,source,{'artist':'Artist','title':'Album','files':[{'codec':'mp3'}]})
 
     def item(self,tid=1,title='Album'):
-        return dict(id=tid,title=title,artist='Artist')
+        return dict(id=tid,title=title,artist='Artist',catalog_quality='LOSSLESS')
 
     def test_pagination_finds_later_candidate_and_preserves_uniqueness(self):
         pages={0:{'items':[self.item(title='Other')],'total':2},1:{'items':[self.item(2)],'total':2}}

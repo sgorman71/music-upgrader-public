@@ -525,13 +525,13 @@ class AutomationService:
                 lossy=any(f.get('codec','').casefold() in ('mp3','aac','opus','vorbis','ogg') for f in files)
                 standard=files and all(f.get('bits') and f['bits']<=16 and f.get('sample_rate_hz') and f['sample_rate_hz']<=48000 for f in files)
                 quality=result.get('tidal',{}).get('catalog_quality','')
-                potential=result['state']=='matched' and ((lossy and 'LOSSLESS' in quality) or (standard and quality=='HI_RES_LOSSLESS'))
+                potential=result['state']=='matched' and (result.get('upgrade_potential')=='potential' or (lossy and 'LOSSLESS' in quality) or (standard and quality=='HI_RES_LOSSLESS'))
                 with self.service.connect() as db:
                     active=db.execute("SELECT 1 FROM run_albums a JOIN runs r ON r.id=a.run_id WHERE a.album_id=? AND a.excluded=0 AND r.lifecycle='active' AND NOT EXISTS(SELECT 1 FROM download_jobs j JOIN import_decisions d ON d.job_id=j.id WHERE j.run_id=a.run_id AND j.album_id=a.album_id AND d.state IN('imported','rejected'))",(aid,)).fetchone()
                     previous = False
                     state='candidate' if potential and not previous and not active else ('needs_review' if result['state']=='needs_review' else 'skipped')
                     unknown=not files or any(not f.get('codec') or not f.get('sample_rate_hz') or (f.get('codec','').casefold() not in ('mp3','aac','opus','vorbis','ogg') and not f.get('bits')) for f in files)
-                    if unknown and not previous and not active:
+                    if unknown and result.get('upgrade_potential')!='none' and not previous and not active:
                         state='needs_review';result['reason']='Library file quality is unknown; inspect file properties.'
                     from .rejections import suppression
                     rejected = suppression(db, aid, result.get('tidal'))
@@ -540,7 +540,7 @@ class AutomationService:
                     elif rejected == 'review':
                         state='needs_review'; result['reason']='Previous rejection evidence is incomplete; review this edition.'
                     elif active:result['reason']='Already present in an active plan.'
-                    elif state=='skipped':result['reason']='No catalog evidence of a quality increase.'
+                    elif state=='skipped' and result.get('upgrade_potential')!='none':result['reason']='No catalog evidence of a quality increase.'
                     result.update(artist=result['library']['artist'],title=result['library']['title'],quality_checked_at=now(),last_checked_at=now(),check_status='checked')
                     result['catalog_evidence'] = result.get('tidal')
                     result['library_evidence'] = result['library']

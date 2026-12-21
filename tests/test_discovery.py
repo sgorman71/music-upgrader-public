@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 class DiscoveryTests(unittest.TestCase):
     def match(self, count=1, delta=0, title='Song'):
-        lib={'artist':'Artist','title':'Album'}
-        tidal={'id':1,'artist':'Artist','title':'Album'}
+        lib={'artist':'Artist','title':'Album','files':[{'codec':'mp3'}]}
+        tidal={'id':1,'artist':'Artist','title':'Album','catalog_quality':'LOSSLESS'}
         source=SimpleNamespace(library_snapshot=lambda aid:lib, search_editions=lambda q:{'items':[dict(tidal,id=i+1) for i in range(count)],'total':count}, tidal_snapshot=lambda aid:tidal)
         planning=SimpleNamespace(service=None,_source=lambda:source,compare=lambda l,t:{'requires_review':False,'rows':[{'library':{'title':'Song'},'tidal':{'title':title},'delta_ms':delta}]})
         return AutomationService(planning).match(1)
@@ -37,6 +37,13 @@ class PipelineTests(unittest.TestCase):
         scan=self.auto.start_scan()
         for _ in range(5):self.auto.tick()
         return self.auto.scan(scan['id'])
+    def test_no_upgrade_gate_is_saved_as_skipped_with_its_reason(self):
+        self.result.update(state='no_upgrade',upgrade_potential='none',reason='No potential upgrade among plausible Tidal editions.')
+        self.result.pop('tidal')
+        scan=self.run_scan()
+        self.assertEqual(scan['items'][0]['state'],'skipped')
+        self.assertEqual(scan['items'][0]['reason'],'No potential upgrade among plausible Tidal editions.')
+
     def test_candidate_state_preserved_and_plan_creation(self):
         scan=self.run_scan();self.assertEqual(scan['state'],'complete');self.assertEqual(scan['items'][0]['state'],'candidate')
         self.assertEqual(len(self.auto.candidates(scan['id'])),1)

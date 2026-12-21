@@ -8,8 +8,8 @@ from music_upgrader.adapters import MetadataRateLimited
 
 class PreviousEditionTests(unittest.TestCase):
     def build(self):
-        library={'artist':'Artist','title':'Album'}
-        edition={'id':11,'artist':'Artist','title':'Album'}
+        library={'artist':'Artist','title':'Album','files':[{'codec':'mp3'}]}
+        edition={'id':11,'artist':'Artist','title':'Album','catalog_quality':'LOSSLESS'}
         source=SimpleNamespace(library_snapshot=Mock(return_value=library),tidal_snapshot=Mock(return_value=edition),search_editions=Mock(return_value={'items':[edition],'total':1}))
         planning=SimpleNamespace(service=None,_source=lambda:source,compare=lambda l,t:{'requires_review':False,'rows':[{'library':{'title':'Song'},'tidal':{'title':'Song'},'delta_ms':0}]})
         auto=AutomationService(planning)

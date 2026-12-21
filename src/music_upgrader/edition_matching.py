@@ -22,6 +22,16 @@ def match_editions(automation, source, library, suggested_id=None):
         if extra.get('total',total)!=total or not extra['items'] or any(item['id'] in previous_ids for item in extra['items']):break
         items.extend(extra['items']);offset+=len(extra['items']);complete=offset>=total
     diagnostics={'search_total':total,'search_pages':pages,'search_complete':complete,'candidates':[]}
+    from .upgrade_potential import upgrade_potential, plausible_album
+    plausible=[item for item in items if plausible_album(library,item)]
+    qualities=[upgrade_potential(library.get('files',[]),item.get('catalog_quality')) for item in plausible]
+    potential='potential' if 'potential' in qualities else 'unknown' if 'unknown' in qualities or not plausible else 'none'
+    diagnostics['upgrade_potential']=potential
+    diagnostics['quality_evidence']=[{'id':item['id'],'artist':item['artist'],'title':item['title'],'catalog_quality':item.get('catalog_quality'),'upgrade_potential':quality} for item,quality in zip(plausible,qualities)]
+    if complete and potential=='none':
+        return {'state':'no_upgrade','reason':'No potential upgrade among plausible Tidal editions.','library':library,'upgrade_potential':'none','matching_diagnostics':diagnostics}
+    if complete and potential=='unknown' and plausible:
+        return {'state':'needs_review','reason':'Upgrade potential unknown; catalog quality does not establish an improvement over the library.','library':library,'upgrade_potential':'unknown','matching_diagnostics':diagnostics}
     matches=[];seen=set()
     for item in items:
         if item['id'] in seen:continue
@@ -31,6 +41,8 @@ def match_editions(automation, source, library, suggested_id=None):
         if label(item['title'])!=label(library['title']):reasons.append('Album title differs')
         if label(item['artist'])!=label(library['artist']):reasons.append('Artist credit differs')
         if reasons:continue
+        if upgrade_potential(library.get('files',[]),item.get('catalog_quality'))=='none':
+            reasons.append('No potential upgrade for this edition');continue
         automation._lookup_stage='edition'
         tidal=source.tidal_snapshot(item['id'],refresh=True) if getattr(automation,'_refresh_match',False) else source.tidal_snapshot(item['id'])
         automation._lookup_stage='matching'
@@ -50,5 +62,7 @@ def match_editions(automation, source, library, suggested_id=None):
         relevant=[c for c in diagnostics['candidates'] if 'Album title differs' not in c['reasons'] and 'Artist credit differs' not in c['reasons']]
         reasons=list(dict.fromkeys(r for c in relevant for r in c['reasons']))
         reason='No edition passed matching: '+('; '.join(reasons[:3]) if reasons else 'No matching artist and album labels found.')
-    else:return {'state':'matched','reason':'Artist, album, version and complete track listing match.','library':library,'tidal':matches[0],'matching_diagnostics':diagnostics}
+    elif upgrade_potential(library.get('files',[]),matches[0].get('catalog_quality'))!='potential':
+        reason='Upgrade potential unknown for the matching edition.'
+    else:return {'state':'matched','reason':'Artist, album, version and complete track listing match.','library':library,'tidal':matches[0],'upgrade_potential':upgrade_potential(library.get('files',[]),matches[0].get('catalog_quality')),'matching_diagnostics':diagnostics}
     return {'state':'needs_review','reason':reason,'library':library,'matching_diagnostics':diagnostics}
