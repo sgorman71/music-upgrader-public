@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-edition-review">
+<h2>Compare editions</h2>
+<p>Catalog labels and Lidarr-reported properties are not delivered-file measurements or proof of an audio upgrade. Manual confirmation records your edition intent only.</p>
+<p>{{preview.library.artist}} — {{preview.library.title}} / Tidal: {{preview.tidal.title}} {{preview.tidal.version or ''}}</p>
+<p>Tracked library release: {% if preview.library.tracked_release %}
+{% set release = preview.library.tracked_release %}{{release.title or 'Title unknown'}}{% if release.disambiguation %} — {{release.disambiguation}}{% endif %}
+{% if release.country %} · {{release.country|join(', ') if release.country is not string else release.country}}{% endif %}
+{% if release.format %} · {{release.format}}{% endif %}
+{% else %}Unknown{% endif %}. This does not certify mastering provenance.</p>
+<p>Library release date: {{preview.library.release_date or 'Unknown'}} · Tidal release date: {{preview.tidal.release_date or 'Unknown'}} · Version: {{preview.tidal.version or 'Not specified'}} · Explicit: {{preview.tidal.explicit|default(none)|yes_no}}</p>
+<p>Catalog quality: {{preview.tidal.catalog_quality or 'Unknown'}} · Modes: {{preview.tidal.audio_modes|join(', ')}} · Country: {{preview.tidal.country}}</p>
+<p>Library observation: {{preview.library.observed_at|utc_time}} · Tidal observation: {{preview.tidal.observed_at|utc_time}}</p>
+<a href="?refresh=true">Refresh comparison</a>
+<h3>Lidarr-reported file properties</h3>
+<ul>
+{% for file in preview.library.files %}
+<li>{{file.codec or 'Unknown codec'}} · {{file.bits or 'Unknown'}} bit · {{file.sample_rate_hz or 'Unknown'}} Hz · {{file.channels or 'Unknown'}} channels</li>
+{% endfor %}
+</ul>
+<p>Future request policy: MAX stereo, no Atmos. No acquisition will start.</p>
+{% for issue in preview.comparison.issues %}
+<p role="status">{{issue}}</p>
+{% endfor %}
+<table>
+<caption>Complete track comparison</caption>
+<thead>
+<tr>
+<th>Disc / track</th>
+<th>Library</th>
+<th>Tidal</th>
+<th>Duration difference</th>
+</tr>
+</thead>
+<tbody>
+{% for row in preview.comparison.rows %}
+<tr>
+<td>{{row.disc}} / {{row.number}}</td>
+<td>{{row.library.title if row.library else 'Missing'}}{% if row.library %} · {{row.library.duration_ms|duration}} · {{row.library.version or ''}}{% endif %}
+</td>
+<td>{{row.tidal.title if row.tidal else 'Missing'}}{% if row.tidal %} · {{row.tidal.duration_ms|duration}} · {{row.tidal.version or ''}} · ISRC {{row.tidal.isrc or 'Unknown'}}{% endif %}
+</td>
+<td>{{row.delta_ms|delta_seconds}}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<form method="post" action="/plans/{{plan.id}}/albums/{{album_id}}/confirm">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<input type="hidden" name="snapshot_id" value="{{preview.snapshot_id}}">
+<input type="hidden" name="revision" value="{{preview.revision}}">
+<input type="hidden" name="idempotency_key" value="{{key}}">
+<fieldset>
+<legend>Edition intent</legend>
+{% for value,label in [('same_edition','Same edition intended'),('different_release','Intentional different release'),('uncertain','Uncertain')] %}
+<label>
+<input type="radio" name="intent" value="{{value}}" required>{{label}}</label>
+{% endfor %}
+</fieldset>
+<label>Reason (required for a different release)<textarea name="reason" maxlength="1000">
+</textarea>
+</label>
+<button name="decision" value="confirmed">Confirm edition</button>
+<button name="decision" value="review_required">Keep for review</button>
+</form>
+</div>
+{% endblock %}

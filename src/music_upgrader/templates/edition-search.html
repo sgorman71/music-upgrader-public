@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-edition-search">
+<h2>Choose Tidal edition</h2>
+{% set previous = previous_attempts.get(album_id) if previous_attempts is defined else none %}
+{% if previous %}<p>Previous attempt: {{previous.attempted_at|utc_time}} · {{previous.decision|default(previous.report_outcome,true)|default(previous.job_state,true)|replace('_',' ')}} · <a href="/plans/{{previous.run_id}}">View previous result</a></p>{% endif %}
+<form>
+<label>Search Tidal <input name="query" value="{{results.query}}" required>
+</label>
+<button>Search</button>
+<button name="refresh" value="true">Refresh source</button>
+</form>
+<p>Observed: {{results.observed_at|utc_time}} · Catalog country: {{results.country}} · Catalog labels are not delivered-file measurements.</p>
+<div class="table-scroll"><table><thead><tr><th>Edition</th><th>Released</th><th>Tracks / discs</th><th>Catalog quality</th><th>Action</th></tr></thead><tbody>
+{% for item in results['items'] %}<tr><td><strong>{{item.artist}} — {{item.title}}</strong>{% if item.version %}<br>{{item.version}}{% endif %}</td><td>{{item.release_date}}</td><td>{{item.track_count}} / {{item.disc_count}}</td><td>{{item.catalog_quality or 'Quality unknown'}}<br>{{item.audio_modes|join(', ')}}</td><td><a href="/plans/{{plan.id}}/albums/{{album_id}}/editions/{{item.id}}">Compare</a></td></tr>
+{% else %}<tr><td colspan="5">No editions found. Refine the search.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if results.offset > 0 %}
+<a href="?query={{results.query|urlencode}}&offset={{[0,results.offset-results.limit]|max}}">Previous</a>
+{% endif %}
+{% if results.offset+results.limit < results.total %}
+<a href="?query={{results.query|urlencode}}&offset={{results.offset+results.limit}}">Next</a>
+{% endif %}
+</div>
+{% endblock %}

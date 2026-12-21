@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block head %}<script src="/static/plan-actions.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page-content page-import-review">
+<a href="/plans/{{review.plan_id}}">Back to plan</a>
+<h2>Review import tracks</h2>
+<p>{{review.artist}} — {{review.title}}</p>
+<p>Lidarr could not match every file to the current library release. Assign each staged file to its corresponding library track. Nothing is imported until you accept below.</p>
+{% if review_error %}<p role="alert">{{review_error}}</p>{% endif %}
+{% for blocker in review.blockers %}<p role="alert">{{blocker}}</p>{% endfor %}
+<p><a href="/plans/{{review.plan_id}}/downloads/{{review.job_id}}/review">Refresh identification</a>{% if review.lidarr_url %} · <a href="{{review.lidarr_url}}" target="_blank" rel="noopener">Open Lidarr</a>{% endif %}</p>
+<form method="post" action="/plans/{{review.plan_id}}/downloads/{{review.job_id}}/accept-reviewed" data-import-action>
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="review_token" value="{{review.token}}">
+<div class="table-scroll"><table>
+<caption>Staged files and current library tracks</caption>
+<thead><tr><th>Staged file</th><th>Library track</th><th>Identification</th></tr></thead>
+<tbody>{% for row in review.rows %}<tr>
+<td>{{row.filename}}<input type="hidden" name="path" value="{{row.path}}"></td>
+<td><label for="track-{{loop.index}}">Library track for {{row.filename}}</label><select id="track-{{loop.index}}" name="track_id" required><option value="">Choose track</option>{% for track in review.tracks %}<option value="{{track.id}}" {% if row.selected == track.id %}selected{% endif %}>{{track.disc}} / {{track.number}} · {{track.title}}</option>{% endfor %}</select></td>
+<td>{% for issue in row.issues %}{{issue}}{% if not loop.last %}<br>{% endif %}{% else %}Matched{% endfor %}</td>
+</tr>{% endfor %}</tbody></table></div>
+<p>Use each library track once. If the songs or track counts differ, correct the release in Lidarr and refresh. This does not override an edition mismatch.</p>
+<button class="button-primary" {% if not review.can_review %}disabled{% endif %}>Accept reviewed import</button>
+<p data-import-feedback role="status" aria-live="polite"></p>
+<p>Lidarr will import these files into the selected library tracks. Staged files remain until import is verified.</p>
+</form>
+</div>
+{% endblock %}

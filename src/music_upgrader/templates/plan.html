@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block head %}<script src="/static/plan-actions.js" defer></script>{% if downloads.state in ['queued','downloading','verifying','running'] or downloads.imports_active or plan.matching_pending %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block content %}
+<div class="page-content page-plan">
+<h2>{{plan.title}}</h2>
+<p>{% if plan.lifecycle|default("active") == "active" %}<a href="/plans/{{plan.id}}/edit">Edit plan</a> · {% endif %}{{plan.lifecycle|default("active")|title}}</p>
+<p>Catalog country: {{plan.country}}</p>
+<div class="table-scroll"><table><thead><tr><th>Album</th><th>Existing quality</th><th>Album status</th><th>Tidal edition</th><th>Action</th></tr></thead><tbody>
+{% for album in plan.albums %}<tr><td>{{album.artist}} — {{album.title}}</td><td>{{album.existing_quality|default("Not checked")}}</td><td>{% if album.progress_label %}{{album.progress_label}}{% elif album.confirmation and album.state == "confirmed" and not album.confirmation_stale %}{{"Matched automatically" if album.confirmation.source == "automatic" else "Chosen by you"}}{% elif not album.confirmation and album.match and album.match.state == "pending" %}Matching…{% else %}Needs your choice{% if album.match and album.match.reason %}<br>{{album.match.reason}}{% endif %}{% endif %}{% if album.confirmation_stale %} · Evidence changed; compare again{% endif %}</td><td>{% if album.confirmation %}{{album.confirmation.tidal.title}} {{album.confirmation.tidal.version or ''}}{% else %}Not selected{% endif %}</td><td><a href="/plans/{{plan.id}}/albums/{{album.album_id}}/editions">{{"Review / change edition" if album.confirmation else "Choose Tidal edition"}}</a></td></tr>{% endfor %}
+</tbody></table></div>
+<section aria-labelledby="download-heading">
+<h2 id="download-heading">Download and verify</h2>
+<p>Downloads use your existing Tidarr staging folder. Library replacement happens only when you choose Accept import.</p>
+{% if not downloads.readiness.ready %}<p role="status">Downloads unavailable</p>{% for reason in downloads.readiness.reasons %}<p>{{reason}}</p>{% endfor %}{% endif %}
+<p role="status"><strong>{{downloads.summary.verified}} of {{downloads.summary.total}} verified · {{downloads.summary.ready}} ready</strong>{% if downloads.summary.matching %} · {{downloads.summary.matching}} matching{% endif %}{% if downloads.summary.needs_choice %} · {{downloads.summary.needs_choice}} need your choice{% endif %}</p>
+<p>Current download batch: {{downloads.state|default('Not started')|replace('_',' ')}}</p>
+<a href="/plans/{{plan.id}}">Refresh progress</a>
+<form class="download-controls" method="post" action="/plans/{{plan.id}}/downloads/start">
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="idempotency_key" value="{{download_key}}">
+<label><input type="checkbox" name="retry_rejected">Retry a previously rejected edition intentionally</label>
+<button class="button-primary" {% if not downloads.readiness.ready or plan.matching_pending or not downloads.summary.ready or downloads.state in ['queued','running','paused','needs_reconciliation'] %}disabled{% endif %}>{{'Waiting for edition matching…' if plan.matching_pending else ('Start remaining ' ~ downloads.summary.ready ~ (' album' if downloads.summary.ready == 1 else ' albums') if downloads.summary.verified else 'Start downloads')}}</button>
+<p>{% if plan.matching_pending %}Finish matching all selected albums before starting. {% endif %}This explicitly authorizes downloading and verifying the currently confirmed editions, one album at a time.</p>
+</form>
+{% for action,label in [('pause','Pause before next album'),('reconcile','Check Tidarr state')] %}
+<form method="post" action="/plans/{{plan.id}}/downloads/{{action}}"><input type="hidden" name="csrf" value="{{csrf}}"><button>{{label}}</button></form>
+{% endfor %}
+{% if downloads.state == 'paused' %}<form method="post" action="/plans/{{plan.id}}/downloads/resume"><input type="hidden" name="csrf" value="{{csrf}}"><button>Resume remaining albums</button></form>{% endif %}
+{% for album in downloads.unstarted_albums %}<article data-album-id="{{album.album_id}}"><h3>{{album.artist}} — {{album.title}}</h3><p><strong>Not started</strong> · {% if not album.confirmation and album.match and album.match.state == 'pending' %}Edition matching in progress{% elif album.state == 'confirmed' and not album.confirmation_stale %}Ready to download. Use Start remaining albums above.{% else %}Choose a Tidal edition before downloading.{% endif %}</p></article>{% endfor %}
+{% for job in downloads.jobs %}
+<article>
+<h3>{% for album in plan.albums if album.album_id == job.album_id %}{{album.artist}} — {{album.title}}{% endfor %}</h3>
+<p>{{job.state|replace('_',' ')}} {{job.reason or ''}}{% if job.progress %} · {{job.progress.current}} / {{job.progress.total}} tracks{% endif %}</p>
+{% if job.report %}
+{% set report = job.report %}
+{% if report.staged_evidence %}<p>Staged files: {{report.staged_evidence}}</p>{% endif %}
+<p>Attempt: {{job.attempted_at|default(plan.created_at)|utc_time}}</p>
+<p>Verification: {{report.outcome|default('review_required')|replace('_',' ')}}</p>
+<p>Requested quality: {{report.requested_quality|default('MAX')}} stereo · Catalog quality: {{report.catalog_quality|default('Unknown',true)}}</p>
+{% for reason in report.reasons|default([]) %}<p>{{reason|replace('_',' ')}}</p>{% endfor %}
+<div class="quality-comparison"><section><h4>Existing library · Lidarr reported</h4><p><strong>{{job.existing_quality|default("Unknown")}}</strong></p></section><section><h4>Downloaded files · measured</h4><p><strong>{{job.downloaded_quality|default("Unknown")}}</strong></p></section></div>
+<details><summary>Track-by-track comparison</summary><div class="table-scroll"><table><caption>Existing library at this attempt versus measured download</caption>
+<thead><tr><th>Track</th><th>Existing library</th><th>Downloaded files</th><th>Decode</th><th>Fallback</th><th>Result</th></tr></thead>
+<tbody>
+{% for track in report.tracks|default([]) %}
+{% set delivered = track.delivered|default({}) %}
+<tr>
+<td>{{track.disc|default('?')}} / {{track.number|default(loop.index)}} · {{track.title|default('Track title unavailable',true)}}</td>
+{% set existing = track.baseline|default(track.existing|default({})) %}<td>{{existing.codec|default('Unknown',true)}} · {{existing.bits|default('Unknown',true)}} bit · {{existing.sample_rate_hz|default('Unknown',true)}} Hz · {{existing.channels|default('Unknown',true)}} channels</td>
+<td>{{delivered.codec|default('Unknown',true)}} · {{delivered.bits|default('Unknown',true)}} bit · {{delivered.sample_rate_hz|default('Unknown',true)}} Hz · {{delivered.channels|default('Unknown',true)}} channels</td>
+<td>{{delivered.decode_status|default('Unknown',true)|replace('_',' ')}}</td>
+<td>{{track.fallback|default(delivered.fallback|default('Unknown',true),true)|replace('_',' ')}}</td>
+<td>{{track.outcome|default('review_required')|replace('_',' ')}}{% for reason in track.reasons|default([]) %}<p>{{reason|replace('_',' ')}}</p>{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody></table></div></details>
+{% if job.decision %}
+<p>Decision: {{job.decision.decision|replace('_',' ')}} · {{job.decision.decided_at|utc_time}}</p>
+<p>Import: {{job.decision.state|default(job.decision.import_state)|default('pending')|replace('_',' ')}} · Cleanup: {{job.decision.cleanup_state|default('kept')|replace('_',' ')}}</p>
+{% if job.decision.reason %}<p>{{job.decision.reason}}</p>{% endif %}
+{% if job.decision.cleanup and job.decision.cleanup.remaining %}
+{% if job.decision.cleanup.next_retry_at %}<p>Cleanup will retry automatically (up to three attempts).</p>{% endif %}
+<details><summary>Remaining staged files</summary><table><thead><tr><th>File</th><th>Reason</th></tr></thead><tbody>
+{% for item in job.decision.cleanup.remaining %}<tr><td>{{item.path or 'Album'}}</td><td>{{item.reason}}</td></tr>{% endfor %}
+</tbody></table></details>{% endif %}
+
+{% if job.decision.cleanup_state == 'needs_attention' or (job.decision.cleanup_state == 'pending' and job.decision.state in ['rejected','imported']) %}<form method="post" action="/plans/{{plan.id}}/downloads/{{job.id}}/cleanup"><input type="hidden" name="csrf" value="{{csrf}}"><button {% if not job.imports_available %}disabled{% endif %}>Retry cleanup</button></form>{% endif %}
+{% else %}
+{% if report.outcome == 'eligible' %}<form method="post" action="/plans/{{plan.id}}/downloads/{{job.id}}/accept" data-import-action><input type="hidden" name="csrf" value="{{csrf}}"><a href="/plans/{{plan.id}}/downloads/{{job.id}}/review">Review track mapping</a><button {% if not job.imports_available %}disabled{% endif %} class="button-primary">Accept import</button><p data-import-feedback role="status" aria-live="polite"></p><p>Lidarr will replace the matched library tracks. Staged files stay until import is verified.</p></form>{% endif %}
+<form method="post" action="/plans/{{plan.id}}/downloads/{{job.id}}/reject"><input type="hidden" name="csrf" value="{{csrf}}"><label>Reason (optional) <input name="reason" maxlength="500"></label><button {% if not job.imports_available %}disabled{% endif %} class="button-danger">Reject import &amp; delete staged files</button><p>Records this result and deletes only this attempt's matching staged files. Earlier preserved copies remain.</p></form>
+{% endif %}
+{% endif %}
+</article>
+{% endfor %}
+</section>
+</div>
+{% endblock %}

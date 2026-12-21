@@ -1,0 +1,112 @@
+# Generic Compose/Portainer example. Replace example values outside the checkout.
+---
+services:
+  coordinator:
+    image: music-upgrader:REPLACE_WITH_COMMIT_TAG
+    command:
+    - "--database"
+    - "/state/workflow.sqlite"
+    - "--admin-password-hash-file"
+    - "/run/secrets/admin-password-hash"
+    - "--cli-token-file"
+    - "/run/secrets/cli-token"
+    - "--session-secret-file"
+    - "/run/secrets/session-secret"
+    - "--host"
+    - 0.0.0.0
+    - "--port"
+    - '8787'
+    - "--lidarr-url"
+    - http://lidarr.example:8686
+    - "--lidarr-api-key-file"
+    - "/run/secrets/lidarr-api-key"
+    - "--tidarr-url"
+    - http://tidarr.example:8484
+    - "--tidal-country"
+    - US
+    - "--tidarr-staging"
+    - "/staging"
+    - "--tidarr-processing-root"
+    - "/tidarr-processing"
+    - "--allow-multi-album-downloads"
+    container_name: music-upgrader-coordinator
+    user: '10001:10001'
+    restart: 'no'
+    read_only: true
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    mem_limit: 512m
+    memswap_limit: 512m
+    stop_grace_period: 30s
+    tmpfs:
+    - "/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"
+    labels:
+      com.centurylinklabs.watchtower.enable: 'false'
+    ports:
+    - 127.0.0.1:8787:8787/tcp
+    volumes:
+    - type: bind
+      source: "/srv/music-upgrader/state"
+      target: "/state"
+      bind:
+        create_host_path: false
+    - type: bind
+      source: "/srv/music-upgrader/secrets/admin-password-hash"
+      target: "/run/secrets/admin-password-hash"
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: "/srv/music-upgrader/secrets/cli-token"
+      target: "/run/secrets/cli-token"
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: "/srv/music-upgrader/secrets/session-secret"
+      target: "/run/secrets/session-secret"
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: "/srv/music-upgrader/secrets/lidarr-api-key"
+      target: "/run/secrets/lidarr-api-key"
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: "/srv/media/staging"
+      target: "/staging"
+      read_only: false
+      bind:
+        create_host_path: false
+    - type: bind
+      source: "/srv/tidarr/processing"
+      target: "/tidarr-processing"
+      read_only: true
+      bind:
+        create_host_path: false
+    networks:
+    - private
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '3'
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - "-c"
+      - from urllib.request import build_opener, ProxyHandler; build_opener(ProxyHandler({})).open('http://127.0.0.1:8787/login',
+        timeout=3).close()
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+networks:
+  private:
+    name: music-upgrader-private
+    driver: bridge

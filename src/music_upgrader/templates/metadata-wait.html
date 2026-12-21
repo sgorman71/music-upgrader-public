@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block head %}<meta http-equiv="refresh" content="{{retry_after}}">{% endblock %}
+{% block content %}
+<div class="page-content page-edition-search">
+<h2>Choose Tidal edition</h2>
+<p role="status">Waiting for the metadata source. Your request takes priority over the background scan.</p>
+<p>The source has asked us to wait. This page will retry automatically in about {{retry_after}} seconds. You can leave it open.</p>
+<a href="/plans/{{plan_id}}">Back to plan</a>
+</div>
+{% endblock %}

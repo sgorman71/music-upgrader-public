@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-history">
+<h2>History</h2>
+<p>Completed outcomes and archived work. Deleting a row removes it from this view while retaining operational evidence.</p>
+<div class="table-scroll"><table><thead><tr><th>Album</th><th>Date</th><th>Verification</th><th>Outcome</th><th>Notes</th><th>Actions</th></tr></thead><tbody>
+{% for attempt in attempts|default([]) %}<tr><td><a href="/plans/{{attempt.run_id}}">{{attempt.artist}} — {{attempt.title}}</a></td><td>{{attempt.occurred_at|utc_time}}</td><td>{{attempt.verification|default('—',true)|replace('_',' ')}}</td><td>{{attempt.outcome}}</td><td>{{attempt.reason or ''}}</td><td><form method="post" action="/history/{{attempt.history_id|urlencode}}/delete"><input type="hidden" name="csrf" value="{{csrf}}"><button>Delete history row</button></form></td></tr>
+{% else %}<tr><td colspan="6">No completed history yet.</td></tr>{% endfor %}
+</tbody></table></div>
+</div>
+{% endblock %}

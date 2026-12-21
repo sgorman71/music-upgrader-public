@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-login">
+<h2>Welcome back</h2>{% if request.args.get("password_changed") %}<p role="status">Password changed. Sign in with your new password.</p>{% endif %}<p>Sign in to review your library and manage upgrades.</p>
+<form method="post">
+{% if login_error %}<p role="alert" class="auth-error">{{login_error}}</p>{% endif %}
+<input type="hidden" name="csrf" value="{{token}}">
+<label>Admin password <input name="password" type="password" autocomplete="current-password" required autofocus>
+</label>
+<button class="button-primary">Log in</button>
+</form>
+</div>
+{% endblock %}

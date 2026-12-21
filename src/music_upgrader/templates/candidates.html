@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block head %}<script src="/static/candidates.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page-content page-candidates">
+<h2>Candidates</h2>
+<p><a href="/status">View processing status</a></p>
+{% if scan %}<div id="candidate-state" data-scan-id="{{scan.id}}" data-running="{{'true' if scan.state in ['pending','running'] else 'false'}}"></div>{% endif %}
+<p>Find potential upgrades across your library, then create a plan from the albums you want. Downloads and imports start only when you choose them.</p>
+{% if scan %}
+<form id="candidate-filters" method="get"><input type="hidden" name="scan_id" value="{{scan.id}}"><input type="hidden" name="sort" value="{{request.args.get('sort','artist')}}"><input type="hidden" name="direction" value="{{request.args.get('direction','asc')}}"></form>
+{% macro sort_link(field, label) -%}
+{% set active = request.args.get('sort','artist') == field %}
+<a class="column-sort" href="/candidates?{{dict(request.args, scan_id=scan.id, sort=field, direction=('desc' if active and request.args.get('direction','asc') == 'asc' else 'asc'))|urlencode}}" aria-label="Sort by {{label}} {{'descending' if active and request.args.get('direction','asc') == 'asc' else 'ascending'}}">{{label}}{% if active %} {{'↓' if request.args.get('direction') == 'desc' else '↑'}}{% endif %}</a>
+{%- endmacro %}
+<form method="post" action="/candidates/{{scan.id}}/plans" id="candidate-selection">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<div class="table-scroll"><table class="candidate-table"><thead><tr>
+<th scope="col">Select<br><button type="submit" form="candidate-filters">Apply filters</button><a class="clear-filters" href="/candidates?scan_id={{scan.id}}">Clear filters</a></th>
+<th scope="col">{{sort_link('artist','Artist')}} / {{sort_link('album','Album')}}</th>
+<th scope="col">{{sort_link('quality','Existing quality')}}
+<details class="column-filter"><summary>Filter quality</summary>
+<label>Quality <select name="quality" form="candidate-filters">{% for value,label in [('all','All qualities'),('lossy','Lossy'),('lossless','Lossless'),('mixed','Mixed'),('unknown','Unknown'),('not_checked','Not checked')] %}<option value="{{value}}" {% if request.args.get('quality','all') == value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+{% for field,label,values in [('codec','Codec',(scan.get('filter_choices',{})).get('codecs',[])),('bits','Bit depth',(scan.get('filter_choices',{})).get('bits',[])),('rate','Sample rate (Hz)',(scan.get('filter_choices',{})).get('rates',[]))] %}<label>{{label}} <select name="{{field}}" form="candidate-filters"><option value="all">All</option>{% for value in values %}<option value="{{value}}" {% if request.args.get(field) == value|string %}selected{% endif %}>{{value}}</option>{% endfor %}</select></label>{% endfor %}
+<p>Sort: {{sort_link('bits','Bit depth')}} · {{sort_link('rate','Sample rate')}}</p>
+</details></th>
+<th scope="col">Tidal edition</th>
+<th scope="col">{{sort_link('status','Result / Reason')}}
+<label class="column-filter">Show <select name="show" form="candidate-filters">{% for value,label in [('candidates','Likely upgrades'),('review','Needs review'),('all','All results'),('unavailable','Unavailable')] %}<option value="{{value}}" {% if request.args.get('show','candidates') == value %}selected{% endif %}>{{label}} ({{scan.candidate_count|default(0) if value == "candidates" else scan.review_count|default(0) if value == "review" else scan.progress.unavailable if value == 'unavailable' and scan.progress else scan.total}})</option>{% endfor %}</select></label></th>
+<th scope="col">{{sort_link('check_status','Tidal check status')}}
+<label class="column-filter">Status <select name="check_status" form="candidate-filters">{% for value,label in [('all','All checks'),('queued','Queued'),('checking','Checking'),('checked','Checked'),('failed','Failed'),('rate_limited','Waiting for source'),('not_required','Not required'),('not_recorded','Not recorded')] %}<option value="{{value}}" {% if request.args.get('check_status','all') == value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label></th>
+<th scope="col">{{sort_link('last_checked','Last Tidal check')}}
+<details class="column-filter"><summary>Filter date{% if request.args.get('checked','all') != 'all' or request.args.get('checked_from') or request.args.get('checked_to') %} · Active{% endif %}</summary>
+<label>Recorded date <select name="checked" form="candidate-filters">{% for value,label in [('all','All dates'),('recorded','Date recorded'),('unrecorded','No recorded date')] %}<option value="{{value}}" {% if request.args.get('checked','all') == value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+<label>From (Eastern)<input type="date" name="checked_from" value="{{request.args.get('checked_from','')}}" form="candidate-filters"></label>
+<label>To (Eastern)<input type="date" name="checked_to" value="{{request.args.get('checked_to','')}}" form="candidate-filters"></label>
+</details></th>
+</tr></thead><tbody>
+{% for item in scan['items'] if request.args.get('show') == 'all' or (request.args.get('show', 'candidates') == 'candidates' and item.state == 'candidate') or (request.args.get('show') == 'review' and item.state == 'needs_review') or (request.args.get('show') == 'unavailable' and item.state == 'unavailable') %}<tr>
+<td>{% if item.state in ['candidate','needs_review'] %}<input type="checkbox" name="album_ids" value="{{item.album_id}}" aria-label="Select {{item.artist or 'Unknown artist'}} — {{item.title or ('Album #' ~ item.album_id)}}">{% else %}—{% endif %}</td>
+<td>{{item.artist or 'Unknown artist'}} — {{item.title or ('Album #' ~ item.album_id)}}</td>
+<td>{% if item.library %}{{item.library.files|default([])|candidate_quality_summary}}{% else %}Not checked{% endif %}</td>
+<td>{% if item.tidal %}{{item.tidal.title}} · {{item.tidal.catalog_quality|replace('_',' ')}}{% else %}—{% endif %}</td>
+<td>{{item.state|replace('_',' ')|title}}{% if item.state == 'unavailable' %}<br>{{item.unavailable_reason}}{% elif item.reason %}<br>{{item.reason}}{% endif %}{% if item.plan_id %}<br><a href="/plans/{{item.plan_id}}">Open plan</a>{% endif %}</td>
+<td>{{{'queued':'Queued','checking':'Checking…','checked':'Checked','failed':'Failed','rate_limited':'Waiting for source','not_required':'Not required','not_recorded':'Not recorded'}.get(item.check_status|default('not_recorded'), 'Not recorded')}}{% if item.error_active|default(false) %}<br>{{item.error_source|default('Metadata',true)|replace('_',' ')|title}} · {{item.error_stage|default('lookup',true)|replace('_',' ')}} · {{item.error_category|default('cause_unavailable',true)|replace('_',' ')}}<br>{% if item.error_at|default(none) %}Failed: {{item.error_at|utc_time}}{% else %}Failure time not recorded{% endif %}{% if item.held|default(false) %}<br>Automatic retries paused after three failures. Queue a recheck to retry.{% elif item.next_retry_at|default(none) %}<br>Retry eligible: {{item.next_retry_at|utc_time}}{% endif %}{% endif %}</td>
+<td>{% if item.last_checked_at %}{{item.last_checked_at|utc_time}}{% else %}Not recorded{% endif %}</td>
+</tr>{% else %}<tr><td colspan="7">No albums match these filters. Choose All results to include queued checks, or clear the filters.</td></tr>{% endfor %}
+</tbody></table></div>
+<button class="button-primary">Create plan from selected albums</button><button formaction="/candidates/{{scan.id}}/retry">Queue Tidal recheck</button>
+</form>
+{% else %}<p>Automatic discovery is preparing your library. View Status for metadata freshness and Tidal lookup progress.</p>{% endif %}
+</div>
+{% endblock %}

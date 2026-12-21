@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-plan-edit">
+<h2>Edit plan</h2>
+<form method="post">
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="revision" value="{{plan.revision}}">
+<label>Plan name <input name="title" value="{{plan.title}}" maxlength="200"></label>
+<h3>Selected albums</h3>
+{% for album in plan.albums %}<p><label><input type="checkbox" name="remove_ids" value="{{album.album_id}}" {% if album.has_attempt %}disabled{% endif %}>Remove {{album.artist}} — {{album.title}}</label></p>{% endfor %}
+<h3>Add albums</h3><a href="/library?plan_id={{plan.id}}">Browse library and add albums</a>
+{% for album in available_albums|default([]) %}<p><label><input type="checkbox" name="add_ids" value="{{album.id}}">{{album.artist}} — {{album.title}}</label></p>{% endfor %}
+<input type="hidden" name="set_test_run" value="1"><label><input type="checkbox" name="test_run" {% if plan.test_run %}checked{% endif %}>Test run (exactly one album)</label>
+<p>Started work stays in history. New albums require edition confirmation.</p>
+<button>Save plan</button> <a href="/plans/{{plan.id}}">Cancel</a>
+</form>
+</div>
+{% endblock %}

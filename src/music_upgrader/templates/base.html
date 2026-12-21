@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music upgrader</title>
+{% block head %}{% endblock %}
+<script src="/static/theme.js"></script>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="app-header">
+<div class="brand-row"><a class="brand" href="/library"><img src="/static/logo.svg" alt="" width="40" height="40"><span>Music upgrader<small>Library upgrade coordinator</small></span></a><div class="header-tools"><div class="theme-control">
+
+<label for="theme-choice">Appearance</label>
+<select id="theme-choice" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>{% block header_status %}{% endblock %}</div></div>
+{% if request.path != "/login" %}<nav aria-label="Main navigation">
+{% for path,label in [('/status','Status'),('/candidates','Candidates'),('/plans','Plans'),('/history','History'),('/library','Library'),('/settings','Settings')] %}
+<a href="{{path}}" {% if request.path.startswith(path) or (path == '/plans' and request.path.startswith('/selection')) or (path == '/settings' and request.path.startswith('/account')) %}aria-current="page"{% endif %}>{{label}}</a>
+{% endfor %}
+</nav>{% endif %}
+
+</header>
+<main id="main-content">
+{% if error %}
+<p role="alert">{{error}}</p>
+<a href="/plans">Return to plans</a>
+{% endif %}
+{% block content %}
+{% endblock %}
+</main>
+</body>
+</html>

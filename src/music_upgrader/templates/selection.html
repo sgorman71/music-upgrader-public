@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-selection">
+<h2>Selected albums</h2>
+<a href="/library?draft_id={{draft.id}}">Browse more artists</a>
+<form method="post">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<input type="hidden" name="revision" value="{{draft.revision}}">
+{% for album in draft.selection %}
+<p>
+<label>
+<input type="checkbox" name="remove_ids" value="{{album.id}}">Remove {{album.artist}} — {{album.title}}</label>
+</p>
+{% endfor %}
+<input type="hidden" name="set_test_run" value="1">
+<label>
+<input type="checkbox" name="test_run" {% if draft.test_run %}checked{% endif %} {% if draft.selection|length != 1 %}disabled{% endif %}>Test run (exactly one album)</label>
+<button>Update selection</button>
+</form>
+<form method="post" action="/selection/{{draft.id}}/finalize">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<input type="hidden" name="revision" value="{{draft.revision}}">
+<button {% if not draft.selection %}disabled{% endif %}>Create plan</button>
+</form>
+</div>
+{% endblock %}

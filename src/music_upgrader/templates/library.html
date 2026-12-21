@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-library">
+<div class="page-heading"><h2>Library</h2>
+{% if available and not draft and not edit_plan %}<form method="post" action="/selection"><input type="hidden" name="csrf" value="{{csrf}}"><button class="button-primary">New plan</button></form>{% endif %}</div>
+{% if edit_plan %}<p>Editing {{edit_plan.title}} · <a href="/plans/{{edit_plan.id}}/edit">Return to plan</a></p>{% endif %}
+{% if not available %}
+<p>Library connection is not configured. Existing reports remain in History.</p>
+{% else %}
+{% if draft %}
+<p>{{draft.selection|length}} albums selected · <a href="/selection/{{draft.id}}">Review selection</a>
+</p>
+{% endif %}
+<div class="library-picker">
+<section class="picker-artists" aria-label="Artists"><h3>1. Choose artist</h3>
+<form class="picker-search">
+<input type="hidden" name="plan_id" value="{{edit_plan.id if edit_plan else ''}}">
+<input type="hidden" name="draft_id" value="{{draft.id if draft else ''}}">
+<label>Search artists <input name="query" value="{{request.args.get('query','')}}">
+</label>
+<button>Search</button>
+</form>
+<ul class="artist-list">
+{% for artist in artists %}
+<li>
+<a {% if artist.id == artist_id %}aria-current="page"{% endif %} href="/library?artist_id={{artist.id}}&draft_id={{draft.id if draft else ''}}&plan_id={{edit_plan.id if edit_plan else ''}}">{{artist.name}}</a>
+</li>
+{% endfor %}
+</ul>
+</section><section class="picker-albums" aria-label="Albums"><h3>2. Select albums</h3><p>Check albums, then add them before choosing another artist.</p>
+{% if not artist_id %}<p>Choose an artist to see their albums.</p>{% endif %}
+{% if artist_id %}
+<form class="album-filters">
+<input type="hidden" name="artist_id" value="{{artist_id}}">
+<input type="hidden" name="plan_id" value="{{edit_plan.id if edit_plan else ''}}">
+<input type="hidden" name="draft_id" value="{{draft.id if draft else ''}}">
+<label>Filter album titles <input name="album_query" value="{{request.args.get('album_query','')}}">
+</label>
+<label class="missing-filter">
+<input type="checkbox" name="show_missing" value="true" {% if request.args.get("show_missing") == "true" %}checked{% endif %}>Show albums without library files</label>
+<button>Filter albums</button>
+<button name="refresh" value="true">Refresh source</button>
+</form>
+<p>{{total}} albums · Page {{number}} · Metadata cached up to 5 minutes.</p>
+{% endif %}
+{% if artist_id %}
+<form method="post" action="{{'/plans/' + edit_plan.id + '/edit' if edit_plan else ('/selection/' + draft.id if draft else '/selection')}}">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<input type="hidden" name="revision" value="{{edit_plan.revision if edit_plan else (draft.revision if draft else 0)}}">
+<input type="hidden" name="return_library" value="1"><input type="hidden" name="artist_id" value="{{artist_id}}">
+<div class="table-scroll"><table><thead><tr><th>Select / Album</th><th>Year</th><th>Existing quality</th><th>Files</th><th>Previous result</th></tr></thead><tbody>
+{% for album in albums %}
+<tr><td><label>
+<input type="checkbox" name="add_ids" value="{{album.id}}" {% if not album.has_files and not album.file_count %}disabled{% endif %}>{{album.title}}</label></td><td>{{(album.release_date or "Unknown")[:4]}}</td><td>{{album.existing_quality}}</td><td>{{album.file_count}}</td><td>
+{% set previous = previous_attempts.get(album.id) if previous_attempts is defined else none %}{% if previous %}<span>Previously tried {{previous.attempted_at|utc_time}} · {{previous.decision|default(previous.report_outcome,true)|default(previous.job_state,true)|replace('_',' ')}} · <a href="/plans/{{previous.run_id}}">View result</a></span>{% endif %}
+</td></tr>
+{% endfor %}
+</tbody></table></div>
+<button class="button-primary">{{"Add selected albums" if draft or edit_plan else "Select albums"}}</button>
+</form>
+{% if number > 1 %}
+<a href="{{url_for('library_page',artist_id=artist_id,draft_id=draft.id if draft else '',plan_id=edit_plan.id if edit_plan else '',page=number-1,album_query=request.args.get('album_query',''),show_missing=request.args.get('show_missing','false'))}}">Previous albums</a>
+{% endif %}
+{% if number*25 < total %}
+<a href="{{url_for('library_page',artist_id=artist_id,draft_id=draft.id if draft else '',plan_id=edit_plan.id if edit_plan else '',page=number+1,album_query=request.args.get('album_query',''),show_missing=request.args.get('show_missing','false'))}}">Next albums</a>
+{% endif %}
+{% endif %}
+</section><aside class="picker-selection"><h3>3. Review selection</h3>
+{% set selected = edit_plan.albums if edit_plan else (draft.selection if draft else []) %}
+<p>{{selected|length}} albums in plan</p><ul>{% for album in selected %}<li>{{album.artist}} — {{album.title}}</li>{% endfor %}</ul>
+{% if draft %}<a href="/selection/{{draft.id}}">Review and create plan</a>{% elif edit_plan %}<a href="/plans/{{edit_plan.id}}/edit">Review plan</a>{% else %}<p>Choose New plan to begin selecting albums.</p>{% endif %}
+</aside></div>
+{% endif %}
+</div>
+{% endblock %}

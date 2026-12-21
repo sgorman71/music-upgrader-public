@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-settings">
+<h2>Settings</h2>
+{% if settings_message %}<p role="status">{{settings_message}}</p>{% endif %}
+{% if settings_error %}<p role="alert">{{settings_error}}</p>{% endif %}
+<section aria-labelledby="discovery-settings"><h3 id="discovery-settings">Settings</h3>
+<h4>Tidal discovery</h4>
+<form method="post" action="/settings/discovery">
+<input type="hidden" name="csrf" value="{{csrf}}">
+{% for key,label,minimum,maximum in [('albums_per_batch','Albums per batch',1,100),('wait_min_minutes','Minimum batch wait (minutes)',1,1440),('wait_max_minutes','Maximum batch wait (minutes)',1,1440),('request_spacing_seconds','Minimum request spacing (seconds)',1,300),('requests_per_batch','Maximum requests per batch',1,1000),('recheck_days','Recheck catalog results after (days)',1,365)] %}
+<label>{{label}}<input type="number" name="{{key}}" value="{{discovery_settings[key]}}" min="{{minimum}}" max="{{maximum}}" step="1" required></label>
+{% endfor %}
+<p>Estimated maximum pace: {{(discovery_settings.albums_per_batch * 1440 / ((discovery_settings.wait_min_minutes + discovery_settings.wait_max_minutes) / 2))|round|int}} albums/day before lookup time, retries and cooldowns.</p>
+<p>Changes apply to the next batch. Active cooldowns and saved waits remain in force. Automatic backoff and upstream retry delays always apply.</p>
+<button class="button-primary">Save discovery settings</button>
+</form></section>
+<section aria-labelledby="connection-config"><h3 id="connection-config">Config</h3>
+<p>URLs must be service origins, including the port when needed. Connection changes require idle downloads and imports. Blank API-key fields retain saved keys.</p>
+<form method="post" action="/settings/config" autocomplete="off">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label>Lidarr URL<input type="url" name="lidarr_url" value="{{connection_config.lidarr_url}}" placeholder="http://lidarr:8686" required></label>
+<label>Lidarr API key{% if lidarr_key_saved %} · saved{% endif %}<input type="password" name="lidarr_api_key" autocomplete="new-password" maxlength="4096"></label>
+<label>Tidarr URL<input type="url" name="tidarr_url" value="{{connection_config.tidarr_url}}" placeholder="http://tidarr:8484" required></label>
+<label>Tidarr API key (optional){% if tidarr_key_saved %} · saved{% endif %}<input type="password" name="tidarr_api_key" autocomplete="new-password" maxlength="4096"></label>
+<label><input type="checkbox" name="clear_tidarr_api_key">Clear saved Tidarr API key</label>
+{% if connection_changes_available %}<button class="button-primary">Save connection config</button>
+<button formaction="/settings/test-lidarr">Test Lidarr connection</button>
+<button formaction="/settings/test-tidarr">Test Tidarr connection</button>
+{% else %}<p>Connection changes are unavailable in this instance.</p>{% endif %}
+</form></section>
+<section aria-labelledby="account"><h3 id="account">Account</h3>
+<form method="post" action="/settings/session">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label>Stay logged in for<select name="login_duration">{% for seconds,label in [(3600,'1 hour'),(28800,'8 hours'),(86400,'24 hours'),(604800,'7 days'),(2592000,'30 days')] %}<option value="{{seconds}}" {% if login_duration == seconds %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+<p>Applies at your next sign-in, measured from that sign-in. Sessions survive server restarts. Logging out ends this session; changing your password ends all sessions.</p>
+<button>Save login duration</button>
+</form>
+{% if password_change_available %}<h4>Change password</h4>
+{% if password_error %}<p role="alert">{{password_error}}</p>{% endif %}
+<form method="post" action="/account/password">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+<label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+<label>Confirm new password<input type="password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="1024" required></label>
+<p>Use at least 8 characters. Saving signs out all sessions.</p>
+<button class="button-primary">Save password</button>
+</form>{% endif %}
+</section></div>
+{% endblock %}

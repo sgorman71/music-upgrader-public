@@ -1,0 +1,7 @@
+{
+  "simulation": true,
+  "provider_album_id": "synthetic-edition",
+  "region": "US",
+  "tracks": ["synthetic-track-1", "synthetic-track-2"],
+  "baseline": {"codec": "mp3"}
+}

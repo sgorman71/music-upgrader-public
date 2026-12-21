@@ -1,0 +1,10 @@
+CREATE TABLE check_events(id INTEGER PRIMARY KEY,event_key TEXT NOT NULL UNIQUE,scan_id TEXT NOT NULL,album_id INTEGER NOT NULL,checked_at INTEGER NOT NULL,recorded_at INTEGER NOT NULL,outcome TEXT NOT NULL,provenance TEXT NOT NULL,origin TEXT NOT NULL,batch_id TEXT);
+CREATE INDEX check_events_time ON check_events(checked_at);
+CREATE INDEX check_events_album ON check_events(scan_id,album_id);
+CREATE TABLE progress_tracking(scan_id TEXT PRIMARY KEY,started_at INTEGER NOT NULL);
+CREATE TABLE progress_snapshots(id INTEGER PRIMARY KEY,scan_id TEXT NOT NULL,observed_at INTEGER NOT NULL,total INTEGER NOT NULL,unchecked INTEGER NOT NULL,stale INTEGER NOT NULL,eligible INTEGER NOT NULL,failed INTEGER NOT NULL,queued INTEGER NOT NULL,next_wake_at INTEGER,blocked_until INTEGER);
+CREATE INDEX progress_snapshots_time ON progress_snapshots(observed_at);
+ALTER TABLE discovery_batches ADD COLUMN scheduled_for INTEGER;
+ALTER TABLE discovery_batch_items ADD COLUMN completed_at INTEGER;
+ALTER TABLE discovery_batch_items ADD COLUMN outcome TEXT;
+PRAGMA user_version=8;

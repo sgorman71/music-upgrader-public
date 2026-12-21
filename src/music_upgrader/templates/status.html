@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% macro duration(seconds) %}{% if seconds is none %}Not recorded{% elif seconds >= 86400 %}{{(seconds / 86400)|round(1)}} days{% elif seconds >= 3600 %}{{(seconds / 3600)|round(1)}} hours{% elif seconds >= 60 %}{{(seconds / 60)|round(1)}} minutes{% else %}{{seconds}} seconds{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-content page-status"><h2>Status</h2>
+<p>Library coverage and background catalog activity. Updates every 30 seconds without requesting catalog metadata.</p>
+{% set metrics=metrics|default({}) %}{% set health=metrics.health|default({}) %}{% set albums=metrics.albums|default({}) %}
+<section aria-labelledby="general-status"><h2 id="general-status">General status</h2>
+<section class="status-card"><h3>Library coverage</h3><dl class="status-metrics">
+{% for key,label in [('total','Albums with files'),('discovered','Discovered'),('checked','Finished checks'),('successful','Successful checks'),('failed','Failed checks'),('unchecked','Never successfully checked'),('queued','Queued'),('excluded','Temporarily excluded'),('suppressed','Rejected editions suppressed'),('unavailable','Unavailable')] %}
+<div><dt>{{label}}</dt><dd>{{'{:,}'.format(coverage[key]) if coverage[key] is defined and coverage[key] is not none else 'Not available yet'}}</dd></div>{% endfor %}</dl>
+<p>Inventory: {% if coverage.observed_at|default(none) %}{{coverage.observed_at|utc_time}}{% else %}Not observed yet{% endif %} · refreshed every five minutes.</p>
+{% if coverage.stale %}<p role="status">Inventory refresh unavailable; last known counts retained.</p>{% endif %}</section>
+<p class="status-note">Finished checks include successful and failed attempts. Successful checks may still require edition review. Queued albums can have an earlier completed check, so these counts overlap. Temporary exclusions are albums in active plans. Rejected editions are suppressed only while their evidence is unchanged; imported albums return to periodic discovery. Failed checks count unresolved lookup errors, including errors awaiting retry. Unavailable albums are retained outside the current library total.</p>
+</section>
+<section aria-labelledby="tidal-status"><h2 id="tidal-status">Tidal Status</h2>
+<section class="status-health" aria-label="Tidal schedule health"><h3>{{health.state|default('Waiting')|replace('_',' ')|title}}</h3><p>{{health.reason|default('Waiting for recorded schedule history.')}}</p><dl class="status-metrics">{% for key,label in [('overdue_seconds','Overdue duration'),('last_batch_duration_seconds','Last batch duration')] %}<div><dt>{{label}}</dt><dd>{{duration(health[key]|default(none))}}</dd></div>{% endfor %}{% for key,label in [('last_batch_at','Last batch completion'),('last_progress_at','Last actual progress')] %}<div><dt>{{label}}</dt><dd>{{health[key]|default(none)|utc_time}}</dd></div>{% endfor %}<div><dt>Time since actual progress</dt><dd>{{duration(health.last_progress_age_seconds|default(none))}}</dd></div></dl></section>
+<section class="status-card status-album-summary"><h3>Album check history</h3><dl class="status-metrics">{% for key,label in [('last_day_total','Albums checked · last day (all recorded history)'),('last_day_actual','Recorded timestamps · last day'),('last_day_estimated','Estimated timestamps · last day'),('successful','Successful checks · last day'),('failed','Failed attempts · last day'),('unchecked','Awaiting first successful Tidal check'),('stale','Stale albums awaiting recheck')] %}<div><dt>{{label}}</dt><dd>{{albums[key]|default(0)}}</dd></div>{% endfor %}<div><dt>Oldest check</dt><dd>{{albums.oldest_at|default(none)|utc_time}}{% if albums.oldest_estimated|default(false) %} · estimated{% endif %}</dd></div><div><dt>Newest check</dt><dd>{{albums.newest_at|default(none)|utc_time}}{% if albums.newest_estimated|default(false) %} · estimated{% endif %}</dd></div></dl><p>Distinct albums in the current scan, including legacy recorded checks and estimated history; these totals are not Tidal-only throughput. Daily totals classify each album by its latest check in the window; the oldest/newest dates describe available albums’ current last checks. Estimated dates include approved backfills; they are not measured throughput. Requests are counted separately below.</p></section>
+<p class="status-note">{% if metrics.tracking_started_at|default(none) %}Backlog observation history began {{metrics.tracking_started_at|utc_time}}. Earlier check dates come from saved results; earlier backlog levels are unavailable.{% else %}Measured progress history has not started yet. Saved check dates can still be shown.{% endif %} Backlog snapshots are recorded every five minutes. {% if metrics.source_started_at|default(none) %}Verified Tidal recording began {{metrics.source_started_at|utc_time}}.{% endif %}</p>
+<nav aria-label="Progress time range"><a href="/status?range=24h">Last 24 hours</a> <a href="/status?range=7d">Last 7 days</a></nav>
+{% set history=metrics.history|default([]) %}{% set chart=metrics.chart_history|default(history) %}
+{% if chart %}
+{% set scale=namespace(checks=1,backlog=1) %}
+{% for row in chart %}{% set scale.checks=[scale.checks,row.verified|default(0)+row.legacy|default(row.actual|default(0))+row.estimated|default(0)]|max %}{% if row.backlog is not none and row.backlog_version|default(0) in [1,2] %}{% set scale.backlog=[scale.backlog,row.backlog]|max %}{% endif %}{% endfor %}
+<div class="status-chart-grid">
+<section class="status-card chart-card">
+<h3>Tidal checks completed</h3>
+<div class="chart-description"><p><span class="chart-legend verified">Verified Tidal</span> <span class="chart-legend legacy">Legacy recorded</span> <span class="chart-legend estimated">Estimated historical</span></p><p>Verified checks include cached catalog results, not HTTP request counts. Legacy recorded timestamps do not prove Tidal-only activity; estimates show historical placement, not throughput. {% if metrics.window|default('24h') == '7d' %}Six-hour chart buckets.{% else %}One-hour chart buckets.{% endif %} Shaded periods have incomplete tracking coverage; zero activity is not assumed.</p></div>
+<svg class="status-chart" viewBox="0 0 800 220" role="img" aria-label="Completed checks by verified and historical evidence"><title>Tidal checks completed</title><text x="0" y="14">{{scale.checks}} checks</text><text x="0" y="200">0</text>
+{% for row in chart %}{% set x=loop.index0*800/chart|length %}{% set width=800/chart|length %}{% if not row.source_observed|default(row.observed|default(false)) %}<rect class="chart-gap" x="{{x}}" y="20" width="{{width}}" height="180"><title>{{row.label}}: incomplete tracking coverage</title></rect>{% endif %}
+{% set bars=namespace(height=0) %}{% for key,css,label in [('verified','chart-verified','verified Tidal'),('legacy','chart-legacy','legacy recorded'),('estimated','chart-estimated','estimated historical')] %}{% set value=row[key]|default(row.actual|default(0) if key == 'legacy' else 0) %}{% set height=value*180/scale.checks %}{% set bars.height=bars.height+height %}<rect class="{{css}}" x="{{x}}" y="{{200-bars.height}}" width="{{width*0.75}}" height="{{height}}"><title>{{row.label}}: {{value}} {{label}}</title></rect>{% endfor %}{% endfor %}
+<text x="0" y="218">{{chart[0].label}}</text><text x="800" y="218" text-anchor="end">{{chart[-1].label}}</text></svg>
+</section>
+<section class="status-card chart-card">
+<h3>Awaiting first successful Tidal check</h3>
+<div class="chart-description"><p><span class="chart-legend verified">No successful check</span> <span class="chart-legend legacy">Legacy: no recorded attempt</span></p><p>Measured snapshots only. Missing observations or unknown definitions are gaps. Old counts are preserved; they are not recalculated from current data. {% if metrics.window|default('24h') == '7d' %}Latest observed backlog in each six-hour bucket.{% else %}Latest observed backlog in each hourly bucket.{% endif %} Definitions are never connected across a change.</p>{% set transition=metrics.backlog_transition|default({}) %}<p class="chart-transition-note">{% if transition.label|default(none) %}{{transition.label}}{% else %}The backlog definition changed; the historical transition time is not recorded.{% endif %}</p></div>
+<svg class="status-chart" viewBox="0 0 800 220" role="img" aria-label="Backlog observations separated by definition"><title>Awaiting first successful Tidal check</title><text x="0" y="14">{{scale.backlog}} albums</text><text x="0" y="200">0</text>
+{% for row in chart %}{% set version=row.backlog_version|default(0) %}{% if row.backlog is none or version not in [1,2] %}<rect class="chart-gap" x="{{loop.index0*800/chart|length}}" y="20" width="{{800/chart|length}}" height="180"><title>{{row.label}}: backlog unavailable or definition unknown</title></rect>{% endif %}{% if row.backlog is not none and version in [1,2] %}<circle class="{{'chart-backlog' if version == 2 else 'chart-legacy'}}" cx="{{(loop.index0+0.5)*800/chart|length}}" cy="{{200-row.backlog*180/scale.backlog}}" r="4"><title>{{row.label}}: {{row.backlog}} {{'awaiting first success' if version == 2 else 'legacy no recorded attempt'}}</title></circle>{% endif %}{% endfor %}
+{% set transition=metrics.backlog_transition|default({}) %}{% if transition.fraction|default(none) is not none %}<line class="chart-definition-marker" x1="{{transition.fraction*800}}" x2="{{transition.fraction*800}}" y1="20" y2="200"><title>{{transition.label}}</title></line>{% endif %}
+<text x="0" y="218">{{chart[0].label}}</text><text x="800" y="218" text-anchor="end">{{chart[-1].label}}</text></svg>
+</section></div>{% endif %}
+<p>Batch limits, cooldowns, request counts and lookup history below apply to Tidal only. Legacy history predating source separation represents combined metadata attempts; it is not measured Tidal-only throughput.</p>
+<div class="status-grid">
+{% set limits=activity.settings|default({}) %}
+<section class="status-card"><h3>Tidal lookup scheduling</h3><dl class="status-metrics">
+<div><dt>State</dt><dd>{{activity.state|default('waiting')|replace('_',' ')|title}}</dd></div>
+<div><dt>Next eligible wake</dt><dd>{% if activity.state|default('waiting') == 'working' %}{{limits.wait_min_minutes|default(45)}}–{{limits.wait_max_minutes|default(90)}} minutes after this batch finishes{% elif activity.next_wake_at|default(none) %}{{activity.next_wake_at|utc_time}}{% else %}Not scheduled yet{% endif %}</dd></div>
+<div><dt>Cooldown until</dt><dd>{% if activity.state|default('waiting') == 'cooling_down' and activity.blocked_until|default(0) %}{{activity.blocked_until|utc_time}}{% else %}Not cooling down{% endif %}</dd></div>
+<div><dt>Backoff level</dt><dd>{{activity.backoff_level|default(0)}}</dd></div>
+{% set batch=activity.current_batch|default(none) %}
+<div><dt>Batch progress</dt><dd>{{batch.completed if batch else 0}} / {{batch.selected if batch else 0}} albums</dd></div>
+<div><dt>Batch requests</dt><dd>{{batch.requests if batch else 0}} / {{limits.requests_per_batch|default(60)}}</dd></div></dl>
+<p>Up to {{limits.albums_per_batch|default(10)}} albums per Tidal lookup batch, with {{limits.wait_min_minutes|default(45)}}–{{limits.wait_max_minutes|default(90)}} minutes between batches. Source cooldowns may delay the next window.</p></section>
+<section class="status-card"><h3>Tidal catalog activity</h3><dl class="status-metrics">
+{% set request_metrics=activity.activity|default({}) %}
+{% for window,label in [('hour','Last hour'),('day','Last day')] %}{% set values=request_metrics[window]|default({}) %}
+<div><dt>Requests · {{label|lower}}</dt><dd>{{values.requests|default(0)}}</dd></div>
+<div><dt>Rate limits · {{label|lower}}</dt><dd>{{values.rate_limits|default(0)}}</dd></div>
+<div><dt>Cache hits · {{label|lower}}</dt><dd>{{values.cache_hits|default(0)}}</dd></div>
+<div><dt>Deferred · {{label|lower}}</dt><dd>{{values.deferred|default(0)}}</dd></div>{% endfor %}
+<div><dt>Latest upstream retry delay</dt><dd>{% if activity.last_retry_after is defined and activity.last_retry_after is not none %}{{activity.last_retry_after}} seconds{% else %}Not recorded{% endif %}</dd></div></dl>
+<p>Music Upgrader activity only; direct Tidarr browsing is not included.</p></section></div>
+<section><h3>Recent Tidal lookup batches</h3>
+{% if activity.recent_batches|default([]) %}<div class="table-scroll"><table><thead><tr><th scope="col">Started (Eastern)</th><th scope="col">Albums completed</th><th scope="col">Requests</th><th scope="col">Outcome</th></tr></thead><tbody>
+{% for batch in activity.recent_batches %}<tr><td>{{batch.created_at|utc_time}}</td><td>{{batch.completed}} / {{batch.selected}}</td><td>{{batch.requests}}</td><td>{{batch.state|replace('_',' ')|title}}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No scheduled batches recorded yet.</p>{% endif %}
+</section>
+</section>
+<section aria-labelledby="lidarr-status"><h2 id="lidarr-status">Lidarr Status</h2>
+{% set lidarr=lidarr|default({}) %}
+<section class="status-card"><h3>Lidarr metadata freshness</h3><p>Independent five-minute refreshes. Freshness means last read from Lidarr; existing files are not independently verified on disk.</p><dl class="status-metrics">
+<div><dt>Sync state</dt><dd>{{lidarr.state|default('Waiting')|replace('_',' ')|title}}</dd></div>
+{% for key,label in [('fresh','Fresh albums'),('stale','Stale albums'),('never_refreshed','Never refreshed'),('incomplete','Incomplete quality metadata'),('failed','Failed refreshes'),('completed','Refresh progress'),('total','Available albums')] %}<div><dt>{{label}}</dt><dd>{{lidarr[key]|default('Not recorded')}}</dd></div>{% endfor %}
+{% for key,label in [('next_refresh_at','Next refresh'),('last_inventory_at','Last inventory refresh'),('last_success_at','Last successful metadata refresh'),('oldest_success_at','Oldest successful observation')] %}<div><dt>{{label}}</dt><dd>{{lidarr[key]|default(none)|utc_time}}</dd></div>{% endfor %}</dl></section>
+</section>
+</div>{% endblock %}
