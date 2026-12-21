@@ -95,4 +95,6 @@ Only Status refreshes automatically (every 30 seconds). Other pages update throu
 
 Status charts share a consistent plot area and align bars and observations to time-bucket centers. Missing observations stay blank, without coverage shading. Historical definition changes remain marked.
 
-Settings contains **Tidal Discovery**, **Configuration**, and **Accounts**. The Status backlog chart counts albums without a recorded discovery check; manual edition lookups remain separate from discovery reconciliation.
+Settings contains **Tidal Discovery**, **Configuration**, and **Accounts**. The Status backlog chart counts albums without a recorded discovery check; complete manual edition comparisons update discovery history and the backlog using their original observation dates. Reopening cached evidence does not make it fresh.
+
+Manual Tidal album comparisons are recorded separately from HTTP request counts. Complete mismatched or lossy editions still establish a successful lookup, without making them eligible for download. Saved plan evidence is reconciled with historical provenance; existing graph snapshots are preserved.

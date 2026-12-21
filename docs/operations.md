@@ -6,7 +6,7 @@ Follow [Deployment](deployment.md). Use committed Git SHA image tags; CI runs ch
 
 ## Backup and migration
 
-Migrations in `migrations/` run transactionally at startup. Current schema is 14; automatic downgrade is not supported. Before an upgrade, finish or reconcile external downloads/imports, stop only the coordinator, and back up its complete state directory and deployment manifest. Include database sidecars, candidate-storage artifacts, settings.json and the password override when present. Preserve credentials separately with restricted access. Do not copy a live SQLite database over a network share; a SQLite native backup covers the database but does not replace artifact/configuration backup.
+Migrations in `migrations/` run transactionally at startup. Current schema is 15; automatic downgrade is not supported. Before an upgrade, finish or reconcile external downloads/imports, stop only the coordinator, and back up its complete state directory and deployment manifest. Include database sidecars, candidate-storage artifacts, settings.json and the password override when present. Preserve credentials separately with restricted access. Do not copy a live SQLite database over a network share; a SQLite native backup covers the database but does not replace artifact/configuration backup.
 
 Start the new image and verify login, read-only pages, preserved plans/history and scheduling state. From the running container, check:
 
@@ -14,7 +14,7 @@ Start the new image and verify login, read-only pages, preserved plans/history a
 docker compose -f /protected/path/compose.yaml exec coordinator python -c "import sqlite3; db=sqlite3.connect('file:/state/workflow.sqlite?mode=ro', uri=True); print(db.execute('PRAGMA integrity_check').fetchone()[0]); print(db.execute('PRAGMA user_version').fetchone()[0])"
 ```
 
-Expect `ok` and schema `14` for this source version. Startup must retain catalog deadlines/cooldowns and unexpired browser sessions. Do not initiate downloads, imports or catalog probes as deployment checks.
+Expect `ok` and schema `15` for this source version. Startup must retain catalog deadlines/cooldowns and unexpired browser sessions. Do not initiate downloads, imports or catalog probes as deployment checks.
 
 ## Rollback
 

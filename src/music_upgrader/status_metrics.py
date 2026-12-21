@@ -120,7 +120,7 @@ class StatusMetrics:
             right = instant + 1 if index == hours - 1 else start + (index + 1) * _HOUR
             bucket = [e for e in events if left <= e['checked_at'] < right and e.get('source') != 'lidarr']
             counts = _distinct(bucket)
-            counts.update(verified=sum(e.get('source') == 'verified_tidal' and e['provenance'] == 'actual' for e in bucket), legacy=sum(e.get('source') != 'verified_tidal' and e['provenance'] == 'actual' for e in bucket), estimated=sum(e['provenance'] == 'estimated' for e in bucket))
+            counts.update(verified=sum(e.get('source') == 'verified_tidal' and e.get('origin') != 'manual_plan' and e['provenance'] == 'actual' for e in bucket), manual=sum(e.get('origin') == 'manual_plan' and e['provenance'] == 'actual' for e in bucket), legacy=sum(e.get('source') != 'verified_tidal' and e['provenance'] == 'actual' for e in bucket), estimated=sum(e['provenance'] == 'estimated' for e in bucket))
             samples = [s for s in snapshots if left <= s['observed_at'] < right]
             last = samples[-1] if samples else None
             backlog = last['unchecked'] if last and right - last['observed_at'] <= _SNAPSHOT_GAP else None
@@ -164,6 +164,7 @@ class StatusMetrics:
                 row['backlog_change'] = None
             for key in ('verified', 'legacy', 'actual', 'estimated', 'successful', 'failed', 'batches', 'exhausted_batches', 'late_batches', 'rate_limits'):
                 row[key] = sum(item[key] for item in group)
+            row['manual'] = sum(item.get('manual',0) for item in group)
             row['observed'] = all(item['observed'] for item in group)
             row['source_observed'] = all(item.get('source_observed',False) for item in group)
             result.append(row)

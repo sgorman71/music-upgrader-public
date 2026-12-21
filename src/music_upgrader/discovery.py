@@ -518,7 +518,7 @@ class AutomationService:
                 plan=self.planning.plan(task['run_id'])
                 album=next(a for a in plan['albums'] if a['album_id']==aid)
                 if result['state']=='matched' and not album.get('confirmation') and plan.get('lifecycle','active')=='active':
-                    preview=self.planning.preview_edition(task['run_id'],aid,result['tidal']['id'])
+                    preview=self.planning.preview_edition(task['run_id'],aid,result['tidal']['id'],lookup_origin='automatic_plan')
                     if content_hash(preview['library'])!=content_hash(result['library']) or content_hash(preview['tidal'])!=content_hash(result['tidal']):raise PlanningError('Metadata changed; review edition')
                     self.planning.confirm_edition(task['run_id'],aid,preview['snapshot_id'],preview['revision'],'same_edition',reason='Automatically matched edition')
                     with self.service.connect() as db:db.execute("UPDATE edition_confirmations SET source='automatic' WHERE id=(SELECT confirmation_id FROM run_albums WHERE run_id=? AND album_id=?) AND revision=? AND reason='Automatically matched edition'",(task['run_id'],aid,preview['revision']+1))

@@ -25,6 +25,9 @@ class ProgressHistory:
 
     def maintain(self, automation):
         instant = now()
+        with self.service.connect() as db:
+            from .lookup_reconciliation import reconcile
+            reconcile(db, automation.planning.country)
         if instant < self._next_snapshot:
             return
         with self.service.connect() as db:

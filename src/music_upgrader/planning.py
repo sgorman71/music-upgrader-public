@@ -388,7 +388,7 @@ class PlanningService:
                    (sid, identifier, aid, source, data['id'], data.get('country', ''), 1, encode(data), content_hash(data), data['observed_at'], paired))
         return sid
 
-    def preview_edition(self, identifier, aid, tidal_id, refresh=False):
+    def preview_edition(self, identifier, aid, tidal_id, refresh=False, lookup_origin="manual_plan"):
         self._target(identifier, aid)
         library, tidal = self._read_pair(aid, tidal_id, refresh)
         with self.service.connect() as db:
@@ -404,6 +404,8 @@ class PlanningService:
                     db.execute("UPDATE run_albums SET state='awaiting_confirmation' WHERE run_id=? AND album_id=?", (identifier, aid))
             libid = self._save_snapshot(db, identifier, aid, 'lidarr', library)
             sid = self._save_snapshot(db, identifier, aid, 'tidal', tidal, libid)
+            from .lookup_reconciliation import record_lookup
+            record_lookup(db, aid, library, tidal, libid, sid, lookup_origin)
         return {'snapshot_id': sid, 'library_snapshot_id': libid, 'revision': revision, 'library': library, 'tidal': tidal, 'comparison': self.compare(library, tidal)}
 
     def confirm_edition(self, identifier, aid, snapshot_id, revision, intent, reason='', decision='confirmed', idempotency_key=None):

@@ -24,7 +24,7 @@ Python module names below are relative to `src/music_upgrader/`.
 | `acquisition.py`, `worker.py` | Durable sequential jobs and existing Tidarr adapter |
 | `policy.py`, `capture.py`, `imports.py` | Measurements, artifact evidence, explicit imports and scoped cleanup |
 | `cli.py` | HTTP client; no direct server database or artifact access |
-| `migrations/` | Ordered transactional SQLite migrations; current schema 14 |
+| `migrations/` | Ordered transactional SQLite migrations; current schema 15 |
 | `tests/`, `scripts/` | Synthetic tests, maintenance and build tools |
 
 The coordinator has three polling threads in one process: download/import polling, Tidal discovery, and independent Lidarr synchronization. Slow catalog reads do not hold up download polling. A persisted catalog policy and batch scheduler govern background discovery; interactive metadata reads retain priority but honor source cooldowns. SQLite retains scans, batches, request history, confirmations, attempts and decisions; no external task service is required. A process lock prevents two coordinators owning one database.
@@ -83,3 +83,7 @@ History deletion uses presentation tombstones in `history_deletions`. Completed 
 ## Missing catalog requests
 
 Tidal add requests store a timestamped metadata snapshot and source MusicBrainz IDs per plan album, independently of edition confirmation and acquisition eligibility. A single pending request is retained per album; later edition selection resolves it while preserving history. The external Airtable form has no submission callback: only the owner’s explicit confirmation records a submitted request. Existing Lidarr metadata supplies the album date and the label from one unambiguous monitored release. Distributor is left blank unless supplied by the owner.
+
+## Plan lookup reconciliation
+
+Schema 15 stores complete paired plan observations in `plan_lookup_evidence`, deduplicated by library album, catalog country, Tidal edition and original observation time. Manual and automatic plan comparisons update discovery success independently of edition eligibility. A current-country projection applies to the current discovery scan, preserving plan exclusions and unrelated or newer failures. Saved observations are backfilled with their original times and saved-plan provenance; existing backlog snapshots and HTTP request totals are unchanged. New manual observations have a separate chart series.

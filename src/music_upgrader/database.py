@@ -2,7 +2,7 @@
 from pathlib import Path
 import sqlite3
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 
 def migrate(db):

@@ -707,3 +707,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .plan-action:hover { background:var(--surface-hover,var(--surface)); }
 .plan-action:focus-visible { outline:2px solid var(--link); outline-offset:2px; }
 .app-header nav { flex-wrap:wrap; }
+
+.chart-manual { fill: #51a88a; }
+.chart-legend.manual::before { background: #51a88a; }
