@@ -25,6 +25,22 @@ class PlanningTests(unittest.TestCase):
     def confirm(self, plan, preview, **kwargs):
         return self.planning.confirm_edition(plan['id'], 1, preview['snapshot_id'], preview['revision'], kwargs.pop('intent', 'same_edition'), **kwargs)
 
+    def test_lossy_catalog_blocks_confirmation_and_unknown_is_separate(self):
+        from music_upgrader.planning import lossless_availability
+        self.assertEqual(lossless_availability({'catalog_quality':'HIGH'}),'unavailable')
+        self.assertEqual(lossless_availability({'catalog_quality':'LOSSLESS','tracks':[{'catalog_quality':'LOW'}]}),'unavailable')
+        self.assertEqual(lossless_availability({'catalog_quality':'LOSSLESS'}),'available')
+        self.assertEqual(lossless_availability({'catalog_quality':'unexpected'}),'unknown')
+        plan=self.plan()
+        original=self.metadata.tidal_snapshot
+        def lossy(*args,**kwargs):
+            result=original(*args,**kwargs);result['catalog_quality']='HIGH';return result
+        self.metadata.tidal_snapshot=lossy
+        preview=self.preview(plan)
+        self.assertIn('Lossless unavailable for this edition',preview['comparison']['issues'])
+        result=self.confirm(plan,preview)
+        self.assertEqual(result['albums'][0]['state'],'review_required')
+
     def test_persistent_selection_scope_and_cas(self):
         d = self.planning.new_draft()
         d = self.planning.update_draft(d['id'], 0, add_ids=[1], test_run=True)

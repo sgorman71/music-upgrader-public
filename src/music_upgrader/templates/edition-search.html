@@ -13,7 +13,7 @@
 </form>
 <p>Observed: {{results.observed_at|utc_time}} · Catalog country: {{results.country}} · Catalog labels are not delivered-file measurements.</p>
 <div class="table-scroll"><table><thead><tr><th>Edition</th><th>Released</th><th>Tracks / discs</th><th>Catalog quality</th><th>Action</th></tr></thead><tbody>
-{% for item in results['items'] %}<tr><td><strong>{{item.artist}} — {{item.title}}</strong>{% if item.version %}<br>{{item.version}}{% endif %}</td><td>{{item.release_date}}</td><td>{{item.track_count}} / {{item.disc_count}}</td><td>{{item.catalog_quality or 'Quality unknown'}}<br>{{item.audio_modes|join(', ')}}</td><td><a href="/plans/{{plan.id}}/albums/{{album_id}}/editions/{{item.id}}">Compare</a></td></tr>
+{% for item in results['items'] %}<tr><td><strong>{{item.artist}} — {{item.title}}</strong>{% if item.version %}<br>{{item.version}}{% endif %}</td><td>{{item.release_date}}</td><td>{{item.track_count}} / {{item.disc_count}}</td><td>{% if item.catalog_quality in ['HIGH','LOW'] %}Lossless unavailable for this edition{% elif item.catalog_quality not in ['LOSSLESS','HI_RES_LOSSLESS'] %}Lossless availability unknown{% else %}{{item.catalog_quality}}{% endif %}<br>{{item.audio_modes|join(', ')}}</td><td><a href="/plans/{{plan.id}}/albums/{{album_id}}/editions/{{item.id}}">Compare</a></td></tr>
 {% else %}<tr><td colspan="5">No editions found. Refine the search.</td></tr>{% endfor %}
 </tbody></table></div>
 {% if results.offset > 0 %}

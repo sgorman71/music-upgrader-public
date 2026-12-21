@@ -14,6 +14,22 @@ class AcquisitionTests(unittest.TestCase):
   self.plan=self.planning.create_plan([1])
   preview=self.planning.preview_edition(self.plan['id'],1,11)
   self.planning.confirm_edition(self.plan['id'],1,preview['snapshot_id'],preview['revision'],'same_edition')
+ def test_known_lossy_legacy_confirmation_cannot_authorize_download(self):
+  import json
+  for quality in ('HIGH','LOW'):
+   with self.subTest(quality=quality):
+    with self.service.connect() as db:
+     row=db.execute("SELECT * FROM review_snapshots WHERE source='tidal' ORDER BY rowid DESC LIMIT 1").fetchone()
+     data=json.loads(row['canonical_json']);data['catalog_quality']=quality
+     db.execute('UPDATE review_snapshots SET canonical_json=? WHERE id=?',(json.dumps(data),row['id']))
+    a=AcquisitionService(self.service,self.planning)
+    self.assertEqual(a.status(self.plan['id'])['summary']['ready'],0)
+    self.assertEqual(self.planning.plan(self.plan['id'])['albums'][0]['lossless_availability'],'unavailable')
+    with self.assertRaisesRegex(PlanningError,'Lossless unavailable'):a.start(self.plan['id'])
+    with self.service.connect() as db:
+     self.assertEqual(db.execute('SELECT count(*) FROM download_authorizations').fetchone()[0],0)
+     self.assertEqual(db.execute('SELECT count(*) FROM download_jobs').fetchone()[0],0)
+
  def test_disabled_worker_cannot_authorize(self):
   a=AcquisitionService(self.service,self.planning)
   self.assertFalse(a.readiness()['ready'])

@@ -10,6 +10,7 @@
 {% if release.format %} · {{release.format}}{% endif %}
 {% else %}Unknown{% endif %}. This does not certify mastering provenance.</p>
 <p>Library release date: {{preview.library.release_date or 'Unknown'}} · Tidal release date: {{preview.tidal.release_date or 'Unknown'}} · Version: {{preview.tidal.version or 'Not specified'}} · Explicit: {{preview.tidal.explicit|default(none)|yes_no}}</p>
+{% if preview.tidal.catalog_quality not in ['HIGH','LOW','LOSSLESS','HI_RES_LOSSLESS'] %}<p>Lossless availability unknown.</p>{% endif %}
 <p>Catalog quality: {{preview.tidal.catalog_quality or 'Unknown'}} · Modes: {{preview.tidal.audio_modes|join(', ')}} · Country: {{preview.tidal.country}}</p>
 <p>Library observation: {{preview.library.observed_at|utc_time}} · Tidal observation: {{preview.tidal.observed_at|utc_time}}</p>
 <a href="?refresh=true">Refresh comparison</a>
@@ -61,7 +62,8 @@
 <label>Reason (required for a different release)<textarea name="reason" maxlength="1000">
 </textarea>
 </label>
-<button name="decision" value="confirmed">Confirm edition</button>
+<button name="decision" value="confirmed" {% if "Lossless unavailable for this edition" in preview.comparison.issues %}disabled{% endif %}>Confirm edition</button>
+<p><a href="/plans/{{plan.id}}/albums/{{album_id}}/editions">Choose another edition</a></p>
 <button name="decision" value="review_required">Keep for review</button>
 </form>
 </div>

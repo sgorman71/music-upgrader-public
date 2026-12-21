@@ -6,7 +6,7 @@ import threading
 from functools import wraps
 from pathlib import Path
 from .capture import storage_usage, BUDGET_BYTES
-from .planning import PlanningError, encode, idempotency, content_hash
+from .planning import PlanningError, encode, idempotency, content_hash, lossless_availability
 from .workflow import now
 
 class AcquisitionService:
@@ -119,7 +119,7 @@ class AcquisitionService:
                 continue
             if not album.get('confirmation') and (album.get('match') or {}).get('state') == 'pending':
                 summary['matching'] += 1
-            elif album['state'] == 'confirmed' and not album['confirmation_stale']:
+            elif album['state'] == 'confirmed' and not album['confirmation_stale'] and lossless_availability(album['confirmation']['tidal']) != 'unavailable':
                 summary['ready'] += 1
             else:
                 summary['needs_choice'] += 1
@@ -136,7 +136,7 @@ class AcquisitionService:
         selected = [a for a in plan['albums'] if a['state'] == 'confirmed' and (not a['confirmation_stale'])]
         with self.service.connect() as db:
             attempted={r[0] for r in db.execute('SELECT album_id FROM download_jobs WHERE run_id=? AND attempt_id IS NOT NULL',(plan_id,))}
-        selected=[a for a in selected if a['album_id'] not in attempted]
+        selected=[a for a in selected if a['album_id'] not in attempted and lossless_availability(a['confirmation']['tidal']) != 'unavailable']
         if not retry_rejected:
             with self.service.connect() as db:
                 rejected={(r[0],r[1]) for r in db.execute("SELECT j.album_id,json_extract(s.canonical_json,'$.id') FROM import_decisions d JOIN download_jobs j ON j.id=d.job_id JOIN edition_confirmations c ON c.id=j.confirmation_id JOIN review_snapshots s ON s.id=c.tidal_snapshot_id WHERE d.decision='rejected'")}
@@ -152,6 +152,8 @@ class AcquisitionService:
                 return self.status(plan_id)
         if plan.get('matching_pending'):
             raise PlanningError('Edition matching is still running. Wait until all selected albums have been checked.', 409)
+        if not selected and any(lossless_availability((a.get('confirmation') or {}).get('tidal', {})) == 'unavailable' for a in plan['albums']):
+            raise PlanningError('Lossless unavailable for this edition; choose another edition', 409)
         if not selected:
             raise PlanningError('No current confirmed albums are ready', 409)
         readiness=self.readiness()
@@ -230,6 +232,8 @@ class AcquisitionService:
             fresh_library, fresh_tidal = self.planning._read_pair(job['album_id'], album['confirmation']['tidal']['id'], refresh=True)
             if content_hash(fresh_library) != content_hash(album['confirmation']['library']) or content_hash(fresh_tidal) != content_hash(album['confirmation']['tidal']):
                 raise ValueError('Source evidence changed')
+            if lossless_availability(fresh_tidal) == 'unavailable':
+                raise ValueError('Lossless unavailable for this edition')
             with self.service.connect() as db:
                 db.execute('INSERT INTO download_operation_intents VALUES(?,?,?,?,?,?)', (str(uuid.uuid4()), job['id'], attempt, 'submit', 'prepared', now()))
             submitted = True

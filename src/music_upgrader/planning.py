@@ -6,6 +6,16 @@ import uuid
 from .adapters import positive_id, metadata_action
 
 
+def lossless_availability(tidal):
+    """Catalog evidence only; delivered files still require measurement."""
+    qualities = [tidal.get('catalog_quality')] + [t.get('catalog_quality') for t in tidal.get('tracks', [])]
+    if any(str(q or '').upper() in ('HIGH', 'LOW') for q in qualities):
+        return 'unavailable'
+    if str(tidal.get('catalog_quality') or '').upper() in ('LOSSLESS', 'HI_RES_LOSSLESS'):
+        return 'available'
+    return 'unknown'
+
+
 def now():
     return int(time.time() * 1000)
 
@@ -253,6 +263,10 @@ class PlanningService:
             result['display_state'] = 'reviewed'
         else:
             result['display_state'] = 'ready' if result['albums'] and all(a['state']=='confirmed' for a in result['albums']) else 'draft'
+        for album in result['albums']:
+            album['lossless_availability'] = lossless_availability((album['confirmation'] or {}).get('tidal', {}))
+        if result['display_state'] == 'ready' and any(a['lossless_availability'] == 'unavailable' for a in result['albums']):
+            result['display_state'] = 'needs_attention'
         result['pending_tidal_requests'] = sum(bool(a['tidal_request']) for a in result['albums'])
         first = result['albums'][0] if result['albums'] else None
         result['title'] = (first['artist'] + ' — ' + first['title'] + (f" + {len(result['albums'])-1} more" if len(result['albums']) > 1 else '')) if first else 'Library plan'
@@ -318,6 +332,8 @@ class PlanningService:
     @staticmethod
     def compare(library, tidal):
         issues = list(library.get('issues', [])) + list(tidal.get('issues', []))
+        if lossless_availability(tidal) == 'unavailable':
+            issues.append('Lossless unavailable for this edition')
         if not all(data.get('artist') and data.get('title') for data in (library, tidal)):
             issues.append('Some artist or album identity labels are unknown.')
         if library.get('artist', '').casefold() != tidal.get('artist', '').casefold():

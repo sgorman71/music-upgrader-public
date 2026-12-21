@@ -82,6 +82,15 @@ class BrowserFlowTests(unittest.TestCase):
         self.assertIn('Review blocking details',html)
         self.assertNotIn('Old automatic matching explanation',html)
 
+    def test_known_lossy_plan_offers_another_edition_not_readiness(self):
+        plan=Planning(None,None).plan('plan')
+        plan['albums'][0].update(state='confirmed',lossless_availability='unavailable',confirmation={'tidal':{'id':11,'title':'Album'},'issues':[]})
+        with patch.object(Planning,'plan',return_value=plan):
+            html=self.client.get('/plans/plan').text
+        self.assertIn('Lossless unavailable for this edition',html)
+        self.assertIn('Choose another edition',html)
+        self.assertNotIn('Ready to download.',html)
+
     def test_api_unknown_fields_and_csrf(self):
         self.assertEqual(self.client.post('/selection').status_code,403)
         response=self.client.post('/api/v1/plans',json={'album_ids':[7],'execute':True},headers={'Authorization':'Bearer cli-token'})
