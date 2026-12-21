@@ -61,22 +61,25 @@ class StatusTests(unittest.TestCase):
         self.assertIn('UTC timestamp · estimated',html)
         self.assertIn('href="/status?range=7d"',html)
 
-    def test_incomplete_history_is_shaded_and_not_fabricated(self):
+    def test_incomplete_history_is_blank_without_coverage_indicators(self):
         from flask import Flask, render_template
         app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / 'src/music_upgrader/templates'))
         app.jinja_env.filters['utc_time'] = lambda value: 'Not recorded'
         row = dict(label='12:00',actual=0,estimated=0,failed=0,backlog=None,backlog_change=None,batches=0,exhausted_batches=0,late_batches=0,rate_limits=0,observed=False)
         with app.test_request_context('/status?range=7d'):
             html = render_template('status.html', coverage={}, activity={}, metrics={'window':'7d','history':[row],'health':{'last_progress_age_seconds':7200}})
-        for text in ('Six-hour chart buckets','incomplete tracking coverage','backlog unavailable','2.0 hours','class="chart-gap"'):
+        for text in ('Six-hour chart buckets','2.0 hours','class="chart-plot"'):
             self.assertIn(text,html)
+        self.assertNotIn('chart-gap',html)
+        self.assertNotIn('incomplete tracking coverage',html)
+        self.assertNotIn('<circle',html)
 
 
     def test_sections_are_ordered_table_removed_and_graphs_stay_chronological(self):
         from flask import Flask, render_template
         app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / 'src/music_upgrader/templates'))
         app.jinja_env.filters['utc_time'] = lambda value: 'UTC timestamp'
-        rows = [dict(label=label,actual=1,estimated=0,failed=0,backlog=10-index,backlog_change=-1,batches=1,exhausted_batches=0,late_batches=0,rate_limits=0,observed=True) for index,label in enumerate(('Earlier period','Middle period','Latest period'))]
+        rows = [dict(label=label,actual=1,estimated=0,failed=0,backlog=10-index,backlog_version=2,backlog_change=-1,batches=1,exhausted_batches=0,late_batches=0,rate_limits=0,observed=True) for index,label in enumerate(('Earlier period','Middle period','Latest period'))]
         for window in ('24h','7d'):
             with self.subTest(window=window), app.test_request_context('/status?range='+window):
                 html = render_template('status.html', coverage={}, activity={}, metrics={'window':window,'history':rows,'chart_history':rows})
@@ -108,3 +111,17 @@ class StatusTests(unittest.TestCase):
                 self.assertNotIn('Actual dates',html)
                 self.assertEqual(html.count('class="status-card chart-card"'),2)
                 self.assertNotIn('<polyline',html)
+                import xml.etree.ElementTree as ET
+                import re
+                plots=[ET.fromstring(svg) for svg in re.findall(r'<svg .*?</svg>',html,re.S)]
+                self.assertEqual(len(plots),2)
+                centers=[]
+                for plot in plots:
+                    frame=next(r for r in plot.findall('rect') if r.get('class')=='chart-plot')
+                    self.assertEqual([frame.get(k) for k in ('x','y','width','height')],['0','20','800','180'])
+                    self.assertFalse(any(r.get('class')=='chart-gap' for r in plot.findall('rect')))
+                bars=[r for r in plots[0].findall('rect') if r.get('class')=='chart-verified']
+                dots=plots[1].findall('circle')
+                self.assertEqual(len(bars),len(dots))
+                for bar,dot in zip(bars,dots):
+                    self.assertAlmostEqual(float(bar.get('x'))+float(bar.get('width'))/2,float(dot.get('cx')))

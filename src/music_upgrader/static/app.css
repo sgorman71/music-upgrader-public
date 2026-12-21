@@ -673,7 +673,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .chart-actual,.chart-backlog { fill: #2385b8; }
 .chart-estimated { fill: #b98527; }
 
-.chart-gap { fill: var(--border); opacity: .18; }
+.chart-plot { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
 .chart-legend { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; }
 .chart-legend::before { content: ""; width: 13px; height: 13px; display: inline-block; }
 .chart-legend.actual::before { background: #2385b8; }

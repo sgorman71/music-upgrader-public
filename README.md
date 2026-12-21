@@ -92,3 +92,5 @@ Change the admin password under **Settings → Account** while signed in. Saving
 See [Configuration](docs/configuration.md#background-catalog-schedule-and-status) for discovery scheduling and cooldowns.
 
 Only Status refreshes automatically (every 30 seconds). Other pages update through explicit actions or manual refresh; use **Refresh progress** on plan details to see matching, download and import updates.
+
+Status charts share a consistent plot area and align bars and observations to time-bucket centers. Missing observations stay blank, without coverage shading. Historical definition changes remain marked.
