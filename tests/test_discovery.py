@@ -39,6 +39,27 @@ class PipelineTests(unittest.TestCase):
         scan=self.run_scan();self.assertEqual(scan['state'],'complete');self.assertEqual(scan['items'][0]['state'],'candidate')
         self.assertEqual(len(self.auto.candidates(scan['id'])),1)
         self.assertEqual(len(self.auto.create_candidate_plan(scan['id'],[1])['albums']),1)
+    def test_pending_tidal_request_projects_existing_and_future_candidate_rows(self):
+        scan = self.run_scan()
+        plan = self.auto.create_candidate_plan(scan['id'], [1])
+        with self.service.connect() as db:
+            db.execute("INSERT INTO tidal_add_requests VALUES(?,?,?,?,?,?,NULL)", ('request', plan['id'], 1, '{}', '{}', 1234))
+        item = self.auto.scan(scan['id'])['items'][0]
+        self.assertEqual(item['state'], 'planned')
+        self.assertEqual(item['tidal_request']['requested_at'], 1234)
+        self.assertEqual(item['plan_id'], plan['id'])
+        # A newer discovery row need not carry the old plan reference.
+        with self.service.connect() as db:
+            db.execute("UPDATE discovery_items SET state='skipped',result_json='{}' WHERE scan_id=?", (scan['id'],))
+        self.assertEqual(self.auto.scan(scan['id'])['items'][0]['plan_id'], plan['id'])
+        with self.service.connect() as db:
+            db.execute("UPDATE tidal_add_requests SET resolved_at=2345")
+        self.assertIsNone(self.auto.scan(scan['id'])['items'][0]['tidal_request'])
+        with self.service.connect() as db:
+            db.execute("UPDATE tidal_add_requests SET resolved_at=NULL")
+            db.execute("UPDATE runs SET lifecycle='abandoned' WHERE id=?", (plan['id'],))
+        self.assertIsNone(self.auto.scan(scan['id'])['items'][0]['tidal_request'])
+
     def test_active_plan_skipped(self):
         self.planning.create_plan([1])
         with self.service.connect() as db:db.execute("UPDATE edition_matches SET state='skipped'")

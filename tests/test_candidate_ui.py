@@ -62,3 +62,18 @@ class CandidateTemplateTests(unittest.TestCase):
         for text in ('Lidarr','library','invalid metadata','UTC failure time','Automatic retries paused after three failures'):
             self.assertIn(text,html)
         self.assertIn('Queue Tidal recheck',html)
+
+    def test_pending_tidal_request_replaces_stale_matching_explanation(self):
+        app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1]/'src/music_upgrader/templates'))
+        app.add_template_filter(candidate_quality_summary, 'candidate_quality_summary')
+        app.add_template_filter(lambda value: 'request date', 'utc_time')
+        item = dict(album_id=7, state='planned', artist='Artist', title='Album',
+                    reason='No unique complete edition match; choose a Tidal edition.',
+                    plan_id='plan', tidal_request={'requested_at':1234})
+        with app.test_request_context('/candidates?show=all'):
+            html = render_template('candidates.html', csrf='fixture', scan={'id':'scan','state':'complete','total':1,'items':[item]})
+        self.assertIn('Missing from Tidal — requested', html)
+        self.assertIn('request date', html)
+        self.assertIn('/plans/plan', html)
+        self.assertNotIn('No unique complete edition match', html)
+        self.assertNotIn('>Planned', html)

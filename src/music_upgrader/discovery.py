@@ -291,6 +291,7 @@ class AutomationService:
             result=dict(row)
             result['items']=[dict(x) for x in db.execute('SELECT * FROM discovery_items WHERE scan_id=?',(identifier,))]
             failures={r['album_id']:dict(r) for r in db.execute('SELECT * FROM discovery_failures WHERE scan_id=?',(identifier,))}
+            requests = {r['album_id']: dict(r) for r in db.execute("SELECT t.album_id,t.run_id,t.requested_at FROM tidal_add_requests t JOIN runs r ON r.id=t.run_id JOIN run_albums a ON a.run_id=t.run_id AND a.album_id=t.album_id WHERE t.resolved_at IS NULL AND r.lifecycle='active' AND a.excluded=0 ORDER BY t.requested_at,t.id")}
         for item in result['items']:
             from .discovery_failures import DiscoveryFailures
             details=DiscoveryFailures.project(json.loads(item.pop('result_json')),failures.get(item['album_id']));details['matching_state']=details.pop('state',None);item.update(details)
@@ -299,6 +300,9 @@ class AutomationService:
             else:
                 item.setdefault('check_status', 'not_recorded')
             item.setdefault('last_checked_at', None)
+            item['tidal_request'] = requests.get(item['album_id'])
+            if item['tidal_request']:
+                item['plan_id'] = item['tidal_request']['run_id']
         inventory = self.inventory_status()
         current = [item for item in result['items'] if item['state'] != 'unavailable']
         def checked(item):
