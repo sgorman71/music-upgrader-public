@@ -30,7 +30,7 @@ assert.strictEqual(prevented,0); // The first native POST still goes through.
 assert.strictEqual(accept.disabled,true); assert.strictEqual(reject.disabled,true);
 assert.strictEqual(accept.textContent,'Submitting…'); assert.ok(feedback.textContent.includes('Please wait'));
 events.submit({preventDefault:()=>prevented++}); assert.strictEqual(prevented,1);
-windowEvents.pageshow({persisted:true}); assert.strictEqual(reloads,1);
+windowEvents.pageshow({persisted:true}); assert.strictEqual(reloads,0); assert.strictEqual(accept.disabled,true); assert.ok(feedback.textContent.includes('Refresh progress'));
 '''
         script = Path(__file__).resolve().parents[1] / 'src/music_upgrader/static/plan-actions.js'
         subprocess.run(['node', '-e', program, str(script)], check=True, capture_output=True, text=True)

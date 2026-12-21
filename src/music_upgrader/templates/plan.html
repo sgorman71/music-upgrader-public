@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block head %}<script src="/static/plan-actions.js" defer></script>{% if downloads.state in ['queued','downloading','verifying','running'] or downloads.imports_active or plan.matching_pending %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block head %}<script src="/static/plan-actions.js" defer></script>{% endblock %}
 {% block content %}
 <div class="page-content page-plan">
 <h2>{{plan.title}}</h2>

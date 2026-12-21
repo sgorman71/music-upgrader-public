@@ -16,10 +16,13 @@
       if (card) card.querySelectorAll('button').forEach(action => { action.disabled = true; });
     });
   });
-  // A back/forward-cache page may contain the old disabled button; fetch live status.
+  // Restore controls on history navigation without refreshing the page.
   window.addEventListener('pageshow', event => {
-    if (event.persisted && document.querySelector('form[data-import-action][aria-busy="true"]')) {
-      window.location.reload();
-    }
+    if (!event.persisted) return;
+    document.querySelectorAll('form[data-import-action]').forEach(form => {
+      if (form.getAttribute('aria-busy') !== 'true') return;
+      const feedback = form.querySelector('[data-import-feedback]');
+      if (feedback) feedback.textContent = 'Use Refresh progress to check the latest import status before submitting again.';
+    });
   });
 })();

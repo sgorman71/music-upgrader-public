@@ -20,15 +20,15 @@ const context = {
  window:{location:{reload:() => reloads++}}, setTimeout:(fn,ms) => {refresh=fn;delay=ms}
 };
 vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);
-assert.strictEqual(delay,5000);
+assert.strictEqual(delay,undefined);
 assert.strictEqual(boxes[0].checked, true);
 boxes[1].checked=true; events.change();
 assert.deepStrictEqual(JSON.parse(saved['music-upgrader-candidates-scan']), ['7','8']);
-refresh(); assert.strictEqual(reloads, 1);
+assert.strictEqual(reloads, 0);
 events.change({target:{getAttribute:()=>'candidate-filters'}});
-refresh(); assert.strictEqual(reloads, 1);
+assert.strictEqual(reloads, 0);
 events.submit(); assert.strictEqual(saved['music-upgrader-candidates-scan'], undefined);
-running='false';vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);assert.strictEqual(delay,30000);
+running='false';vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), context);assert.strictEqual(delay,undefined);
 '''
         script = Path(__file__).resolve().parents[1] / 'src/music_upgrader/static/candidates.js'
         subprocess.run(['node', '-e', program, str(script)], check=True, capture_output=True, text=True)

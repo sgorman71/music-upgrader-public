@@ -30,3 +30,24 @@ class HistoryPlansUiTests(unittest.TestCase):
   nav=html[html.index('<nav aria-label="Main navigation">'):html.index('</nav>')]
   labels=['Status','Candidates','Plans','History','Library','Settings']
   self.assertEqual(sorted(labels,key=nav.index),labels)
+
+ def test_plan_views_separate_pending_only_and_keep_mixed_active(self):
+  base=dict(lifecycle='active',confirmed_count=0,review_required_count=0,remaining_count=1,created_at=1)
+  plans=[dict(base,id='active',title='Ordinary work',pending_tidal_requests=0,albums=[{}]),dict(base,id='pending',title='Waiting request',pending_tidal_requests=1,albums=[{}]),dict(base,id='mixed',title='Mixed work',pending_tidal_requests=1,albums=[{},{}])]
+  for url,present,absent in [('/plans',['Ordinary work','Mixed work'],['Waiting request']),('/plans?tidal_requests=pending',['Waiting request','Mixed work'],['Ordinary work'])]:
+   with self.app.test_request_context(url):
+    html=render_template('plans.html',plans=plans,drafts=[],csrf='token')
+   for title in present:self.assertIn(title,html)
+   for title in absent:self.assertNotIn(title,html)
+   self.assertNotIn('All plans',html)
+   self.assertIn('aria-current="page"',html)
+
+ def test_only_status_template_contains_automatic_refresh(self):
+  root=Path(__file__).resolve().parents[1]/'src/music_upgrader'
+  for path in (root/'templates').glob('*.html'):
+   with self.subTest(template=path.name):
+    self.assertEqual('http-equiv="refresh"' in path.read_text(),path.name=='status.html')
+  for name in ('candidates.js','plan-actions.js'):
+   script=(root/'static'/name).read_text()
+   self.assertNotIn('location.reload',script)
+   self.assertNotIn('setTimeout',script)

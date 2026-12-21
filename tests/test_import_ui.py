@@ -27,7 +27,7 @@ class ImportUiTests(unittest.TestCase):
     def test_explicit_accept_once_and_import_progress(self):
         self.assertEqual(self.client.post(self.api+'/accept',json={},headers=self.auth).json['state'],'importing')
         self.client.post(self.api+'/accept',json={},headers=self.auth);self.assertEqual(self.f.client.calls,1)
-        self.assertIn('http-equiv="refresh"',self.client.get(self.path,headers=self.auth).get_data(as_text=True))
+        self.assertNotIn('http-equiv="refresh"',self.client.get(self.path,headers=self.auth).get_data(as_text=True))
         self.acquisition.step();self.assertEqual(self.f.imports.status(self.f.job)['state'],'imported')
         self.assertFalse(self.f.audio.exists());self.assertTrue(self.f.preserved.exists())
     def test_reject_csrf_and_durable_result(self):

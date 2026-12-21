@@ -39,7 +39,7 @@ class DownloadUiTests(unittest.TestCase):
             app=create_app(service,'secret',generate_password_hash('fixture'),'token',metadata,acquisition=SimpleNamespace(status=lambda _:status))
             client=app.test_client();headers={'Authorization':'Bearer token'}
             page=client.get('/plans/'+plan['id'],headers=headers).get_data(as_text=True)
-            for text in ('A &lt;track&gt;','96000','24 bit','MAX','HI_RES_LOSSLESS','no comparable increase','Track title unavailable','content="5"'):
+            for text in ('A &lt;track&gt;','96000','24 bit','MAX','HI_RES_LOSSLESS','no comparable increase','Track title unavailable','Refresh progress'):
                 self.assertIn(text,page)
             status['state']='paused'
             with service.connect() as db:
