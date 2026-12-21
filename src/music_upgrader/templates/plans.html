@@ -2,14 +2,15 @@
 {% block content %}
 <div class="page-content page-plans">
 <h2>Plans</h2>
+<p><a href="/plans">All plans</a> · <a href="/plans?tidal_requests=pending">Pending Tidal requests</a></p>
 
 {% set unfinished = drafts|rejectattr('created_run_id')|rejectattr('abandoned_at')|list %}
 {% if unfinished %}<h3>Unfinished selections</h3><div class="table-scroll"><table><thead><tr><th>Selection</th><th>Albums</th><th>Actions</th></tr></thead><tbody>
 {% for draft in unfinished %}<tr><td>Unfinished selection</td><td>{{draft.selection|length}}</td><td><div class="plan-row-actions"><a class="plan-action" href="/selection/{{draft.id}}">Resume selection</a><form method="post" action="/selection/{{draft.id}}/abandon"><input type="hidden" name="csrf" value="{{csrf}}"><button class="plan-action">Abandon selection</button></form></div></td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
 <div class="table-scroll"><table><thead><tr><th>Plan</th><th>Status</th><th>Albums</th><th>Dates</th><th>Actions</th></tr></thead><tbody>
-{% for plan in plans if plan.lifecycle|default('active') == 'active' %}
-<tr><td><a href="/plans/{{plan.id}}">{{plan.title}}</a></td><td>{{plan.display_state|default(plan.lifecycle)|replace('_',' ')|title}}</td><td>{{plan.confirmed_count}} confirmed<br>{{plan.review_required_count}} for review<br>{{plan.remaining_count}} awaiting review</td><td>Created {{plan.created_at|utc_time}}{% if plan.latest_attempt_at %}<br>Last attempt {{plan.latest_attempt_at|utc_time}}{% endif %}</td><td><div class="plan-row-actions"><a class="plan-action" href="/plans/{{plan.id}}">Open plan</a>
+{% for plan in plans if plan.lifecycle|default('active') == 'active' and (request.args.get('tidal_requests') != 'pending' or plan.pending_tidal_requests) %}
+<tr><td><a href="/plans/{{plan.id}}">{{plan.title}}</a></td><td>{{plan.display_state|default(plan.lifecycle)|replace('_',' ')|title}}</td><td>{% if plan.pending_tidal_requests %}{{plan.pending_tidal_requests}} pending Tidal requests<br>{% endif %}{{plan.confirmed_count}} confirmed<br>{{plan.review_required_count}} for review<br>{{plan.remaining_count}} awaiting review</td><td>Created {{plan.created_at|utc_time}}{% if plan.latest_attempt_at %}<br>Last attempt {{plan.latest_attempt_at|utc_time}}{% endif %}</td><td><div class="plan-row-actions"><a class="plan-action" href="/plans/{{plan.id}}">Open plan</a>
 {% if plan.lifecycle|default('active') == 'active' %} <a class="plan-action" href="/plans/{{plan.id}}/edit">Edit</a>{% for action in ['abandon','archive'] %}<form method="post" action="/plans/{{plan.id}}/{{action}}"><input type="hidden" name="csrf" value="{{csrf}}"><button class="plan-action">{{action|title}} plan</button></form>{% endfor %}{% endif %}</div></td></tr>
 {% else %}<tr><td colspan="5">No library plans yet.</td></tr>{% endfor %}
 </tbody></table></div>

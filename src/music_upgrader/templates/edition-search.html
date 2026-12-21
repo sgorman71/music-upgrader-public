@@ -2,6 +2,7 @@
 {% block content %}
 <div class="page-content page-edition-search">
 <h2>Choose Tidal edition</h2>
+<p><a class="plan-action" href="/plans/{{plan.id}}/albums/{{album_id}}/tidal-request">No match found? Request a Tidal add</a></p>
 {% set previous = previous_attempts.get(album_id) if previous_attempts is defined else none %}
 {% if previous %}<p>Previous attempt: {{previous.attempted_at|utc_time}} · {{previous.decision|default(previous.report_outcome,true)|default(previous.job_state,true)|replace('_',' ')}} · <a href="/plans/{{previous.run_id}}">View previous result</a></p>{% endif %}
 <form>

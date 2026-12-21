@@ -23,7 +23,7 @@ class MigrationTests(unittest.TestCase):
     def test_preserves_version_one_data_and_is_idempotent(self):
         before = {table:self.db.execute('SELECT * FROM '+table).fetchall() for table in ('artifacts','artifact_files','workflow_events','acquisition_attempts')}
         migrate(self.db); migrate(self.db)
-        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0], 13)
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone()[0], 14)
         self.assertEqual(self.db.execute("SELECT mode FROM runs WHERE id='old'").fetchone()[0], 'simulation')
         self.assertIsNone(self.db.execute("SELECT confirmation_id FROM run_albums WHERE run_id='old'").fetchone()[0])
         for table, rows in before.items(): self.assertEqual(self.db.execute('SELECT * FROM '+table).fetchall(), rows)

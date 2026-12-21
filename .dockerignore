@@ -23,6 +23,7 @@ src/music_upgrader/templates/**
 !src/music_upgrader/templates/plan-edit.html
 !src/music_upgrader/templates/import-review.html
 !src/music_upgrader/templates/edition-search.html
+!src/music_upgrader/templates/tidal-request.html
 !src/music_upgrader/templates/metadata-wait.html
 !src/music_upgrader/templates/edition-review.html
 !src/music_upgrader/templates/history.html

@@ -228,7 +228,9 @@ class PlanningService:
                 has_attempt = bool(db.execute('SELECT 1 FROM download_jobs WHERE run_id=? AND album_id=? AND attempt_id IS NOT NULL', (identifier, album['album_id'])).fetchone())
                 match_row=db.execute('SELECT state,result_json FROM edition_matches WHERE run_id=? AND album_id=?',(identifier,album['album_id'])).fetchone()
                 match={'state':match_row['state'],**json.loads(match_row['result_json'])} if match_row else None
-                result['albums'].append({'match':match,'album_id': album['album_id'], 'has_attempt': has_attempt, 'position': album['position'], 'artist': summary['artist'], 'title': summary['title'], 'release_date': summary.get('release_date'), 'summary': summary, 'state': 'awaiting_confirmation' if stale else album['state'], 'confirmation': confirmation, 'confirmation_revision': rev, 'confirmation_stale': stale})
+                request_rows = db.execute('SELECT * FROM tidal_add_requests WHERE run_id=? AND album_id=? ORDER BY requested_at,id', (identifier, album['album_id'])).fetchall()
+                requests = [{'id': r['id'], 'fields': json.loads(r['fields_json']), 'source': json.loads(r['source_json']), 'requested_at': r['requested_at'], 'resolved_at': r['resolved_at']} for r in request_rows]
+                result['albums'].append({'tidal_request': next((r for r in requests if r['resolved_at'] is None), None), 'tidal_request_history': requests, 'match':match,'album_id': album['album_id'], 'has_attempt': has_attempt, 'position': album['position'], 'artist': summary['artist'], 'title': summary['title'], 'release_date': summary.get('release_date'), 'summary': summary, 'state': 'awaiting_confirmation' if stale else album['state'], 'confirmation': confirmation, 'confirmation_revision': rev, 'confirmation_stale': stale})
         with self.service.connect() as db:
             jobs = [dict(r) for r in db.execute("SELECT j.state,d.decision,d.state AS import_state,a.created_at FROM download_jobs j LEFT JOIN import_decisions d ON d.job_id=j.id LEFT JOIN acquisition_attempts a ON a.id=j.attempt_id WHERE j.run_id=?", (identifier,))]
         result['matching_pending'] = any(not a.get('confirmation') and a.get('match', {}).get('state') == 'pending' for a in result['albums'] if a.get('match'))
@@ -251,6 +253,7 @@ class PlanningService:
             result['display_state'] = 'reviewed'
         else:
             result['display_state'] = 'ready' if result['albums'] and all(a['state']=='confirmed' for a in result['albums']) else 'draft'
+        result['pending_tidal_requests'] = sum(bool(a['tidal_request']) for a in result['albums'])
         first = result['albums'][0] if result['albums'] else None
         result['title'] = (first['artist'] + ' — ' + first['title'] + (f" + {len(result['albums'])-1} more" if len(result['albums']) > 1 else '')) if first else 'Library plan'
         result['title'] = result['title_override'] or result['title']
@@ -270,6 +273,42 @@ class PlanningService:
         if target is None:
             raise PlanningError('Album is not selected in this plan', 404)
         return target
+
+    def tidal_request_preview(self, identifier, aid):
+        self._target(identifier, aid)
+        data = self._source().tidal_request_metadata(aid)
+        data['fields']['country'] = {'US': 'United States of America'}.get(self.country, '')
+        return data
+
+    def confirm_tidal_request(self, identifier, aid, fields, source=None):
+        target = self._target(identifier, aid)
+        if target['state'] == 'confirmed' or target['has_attempt']:
+            raise PlanningError('Only unresolved albums can request a Tidal add', 409)
+        names = ('artist', 'album', 'country', 'label', 'year', 'distributor')
+        if not isinstance(fields, dict) or set(fields) != set(names) or any(not isinstance(fields[k], str) or len(fields[k]) > 500 or any(ord(c) < 32 for c in fields[k]) for k in names):
+            raise PlanningError('Invalid Tidal request metadata')
+        fields = {k: fields[k].strip() for k in names}
+        if not fields['artist'] or not fields['album']:
+            raise PlanningError('Artist and album are required')
+        if target['tidal_request']:
+            return self.plan(identifier)
+        if source is None:
+            source = self.tidal_request_preview(identifier, aid)['source']
+        source_names = {'album_id', 'musicbrainz_album_id', 'musicbrainz_release_id'}
+        if not isinstance(source, dict) or set(source) != source_names or type(source['album_id']) is not int or source['album_id'] != aid or any(not isinstance(source[k], str) or len(source[k]) > 100 or any(ord(c) < 32 for c in source[k]) for k in source_names - {'album_id'}):
+            raise PlanningError('Invalid Tidal request source')
+        with self.service.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            run = db.execute('SELECT lifecycle FROM runs WHERE id=?', (identifier,)).fetchone()
+            album = db.execute('SELECT confirmation_id,state FROM run_albums WHERE run_id=? AND album_id=? AND excluded=0', (identifier, aid)).fetchone()
+            has_attempt = db.execute('SELECT 1 FROM download_jobs WHERE run_id=? AND album_id=? AND attempt_id IS NOT NULL', (identifier, aid)).fetchone()
+            if not run or run['lifecycle'] != 'active' or not album or album['state'] == 'confirmed' or has_attempt:
+                raise PlanningError('Plan album is no longer unresolved', 409)
+            pending = db.execute('SELECT id FROM tidal_add_requests WHERE run_id=? AND album_id=? AND resolved_at IS NULL', (identifier, aid)).fetchone()
+            if not pending:
+                db.execute('INSERT INTO tidal_add_requests(id,run_id,album_id,fields_json,source_json,requested_at) VALUES(?,?,?,?,?,?)', (str(uuid.uuid4()),identifier,aid,encode(fields),encode(source),now()))
+                self.service.event(db, identifier, 'tidal_add_requested', {'album_id': aid})
+        return self.plan(identifier)
 
     def search_editions(self, identifier, aid, query=None, offset=0, refresh=False):
         target = self._target(identifier, aid)
@@ -398,6 +437,8 @@ class PlanningService:
                 db.execute('INSERT INTO edition_confirmations(id,run_id,album_id,revision,library_snapshot_id,tidal_snapshot_id,edition_intent,decision,reason,idempotency_key,request_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
                            (cid, identifier, aid, revision + 1, libid, tidalid, intent, decision, reason.strip(), key, request, now()))
                 db.execute('UPDATE run_albums SET confirmation_id=?,state=? WHERE run_id=? AND album_id=?', (cid, 'confirmed' if decision == 'confirmed' else 'review_required', identifier, aid))
+                if decision == 'confirmed':
+                    db.execute('UPDATE tidal_add_requests SET resolved_at=? WHERE run_id=? AND album_id=? AND resolved_at IS NULL', (now(), identifier, aid))
                 self.service.event(db, identifier, 'catalog_edition_reviewed', {'album_id': aid, 'decision': decision, 'revision': revision + 1, 'acquisition_enabled': False})
         if stale and not duplicate:
             raise PlanningError('Library or Tidal metadata changed. Open a fresh comparison before confirming.', 409)

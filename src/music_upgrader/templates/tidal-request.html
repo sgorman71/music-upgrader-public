@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-content page-tidal-request">
+<h2>Request a Tidal add</h2>
+<p>Review the library metadata. Leave unavailable details blank. Label and distributor may differ.</p>
+<form method="post">
+<input type="hidden" name="csrf" value="{{csrf}}">
+{% if form_url %}<p>Prepared metadata is shown below. Return to review to change it.</p>{% endif %}
+{% for key,label in [('artist','Artist'),('album','Album'),('country','Country'),('label','Record label'),('year','Release year'),('distributor','Distributor')] %}
+<label>{{label}}<input name="{{key}}" value="{{fields[key]}}" maxlength="500" {% if form_url %}readonly{% endif %}></label>
+{% endfor %}
+{% if not form_url %}<button name="action" value="prepare">Prepare request form</button>{% else %}<p><a href="/plans/{{plan.id}}/albums/{{album_id}}/tidal-request">Return to review</a></p>{% endif %}
+{% if form_url %}
+<input type="hidden" name="prepared_token" value="{{prepared_token}}">
+<p><a class="plan-action" href="{{form_url}}" target="_blank" rel="noopener noreferrer">Open prefilled Tidal request form</a></p>
+<p>Submit the form in the new tab, then confirm here. Opening it alone does not record a request. </p>
+<button name="action" value="confirm">I submitted the request</button>
+{% endif %}
+</form>
+<p><a href="/plans/{{plan.id}}">Return to plan</a></p>
+</div>
+{% endblock %}

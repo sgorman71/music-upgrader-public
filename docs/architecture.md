@@ -24,7 +24,7 @@ Python module names below are relative to `src/music_upgrader/`.
 | `acquisition.py`, `worker.py` | Durable sequential jobs and existing Tidarr adapter |
 | `policy.py`, `capture.py`, `imports.py` | Measurements, artifact evidence, explicit imports and scoped cleanup |
 | `cli.py` | HTTP client; no direct server database or artifact access |
-| `migrations/` | Ordered transactional SQLite migrations; current schema 13 |
+| `migrations/` | Ordered transactional SQLite migrations; current schema 14 |
 | `tests/`, `scripts/` | Synthetic tests, maintenance and build tools |
 
 The coordinator has three polling threads in one process: download/import polling, Tidal discovery, and independent Lidarr synchronization. Slow catalog reads do not hold up download polling. A persisted catalog policy and batch scheduler govern background discovery; interactive metadata reads retain priority but honor source cooldowns. SQLite retains scans, batches, request history, confirmations, attempts and decisions; no external task service is required. A process lock prevents two coordinators owning one database.
@@ -79,3 +79,7 @@ Discovery/login preferences, per-batch settings snapshots and hashed persistent 
 Check events retain independent source provenance; backlog snapshots retain definition versions and transition evidence. Tidal events explicitly identify their source; seed events remain legacy regardless of timestamp accuracy. Backlog snapshots use the first-success definition. Verified deployment evidence may classify otherwise unknown historical snapshots without changing their values; the transition precision remains approximate. UTC storage is independent of Eastern display formatting.
 
 History deletion uses presentation tombstones in `history_deletions`. Completed visible History is derived separately from raw attempt_history, preserving all operational evidence and discovery safeguards. Lifecycle changes and acquisition claims serialize through BEGIN IMMEDIATE so abandoning queued work cannot race into an external submission. Archived plans without attempts have stable per-album history identifiers; completed jobs retain stable per-job identifiers.
+
+## Missing catalog requests
+
+Tidal add requests store a timestamped metadata snapshot and source MusicBrainz IDs per plan album, independently of edition confirmation and acquisition eligibility. A single pending request is retained per album; later edition selection resolves it while preserving history. The external Airtable form has no submission callback: only the owner’s explicit confirmation records a submitted request. Existing Lidarr metadata supplies the album date and the label from one unambiguous monitored release. Distributor is left blank unless supplied by the owner.

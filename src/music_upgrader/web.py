@@ -622,6 +622,40 @@ def create_app(service, secret_key, admin_password_hash, cli_token, metadata=Non
         except ImportReviewRequired as error:
             return jsonify(error=str(error), review_url='/api/v1/plans/' + plan_id + '/downloads/' + job_id + '/review'), 409
 
+    @app.route('/plans/<plan_id>/albums/<int:album_id>/tidal-request', methods=['GET', 'POST'])
+    @protected
+    def tidal_request_page(plan_id, album_id):
+        from urllib.parse import urlencode
+        from itsdangerous import URLSafeTimedSerializer, BadSignature
+        signer = URLSafeTimedSerializer(app.secret_key, salt='tidal-request')
+        prepared_token = None
+        confirming = request.method == 'POST' and request.form.get('action') == 'confirm'
+        preview = None if confirming else planning.tidal_request_preview(plan_id, album_id)
+        fields = preview['fields'] if preview else {}
+        form_url = None
+        if request.method == 'POST':
+            fields = {key: request.form.get(key, '').strip() for key in ('artist', 'album', 'country', 'label', 'year', 'distributor')}
+            if any(len(value) > 500 for value in fields.values()):
+                raise PlanningError('Request fields must be at most 500 characters')
+            if request.form.get('action') == 'confirm':
+                try:
+                    prepared = signer.loads(request.form.get('prepared_token', ''), max_age=86400)
+                except BadSignature:
+                    raise PlanningError('Prepared request expired or changed. Prepare it again.')
+                if prepared['plan_id'] != plan_id or prepared['album_id'] != album_id:
+                    raise PlanningError('Prepared request belongs to another album')
+                planning.confirm_tidal_request(plan_id, album_id, prepared['fields'], source=prepared['source'])
+                return redirect('/plans/' + plan_id)
+            labels = {'country': 'Where do you live (country)?', 'artist': 'Who is the artist?',
+                      'album': 'What is the album or track name?', 'label': 'Do you happen to know who is record label is?',
+                      'year': '...or the release year?', 'distributor': '...or the distributor?'}
+            values = {'prefill_' + labels[key]: value for key, value in fields.items() if value}
+            values['prefill_What sort of content is missing?'] = 'Album'
+            prepared_token = signer.dumps(dict(plan_id=plan_id, album_id=album_id, fields=fields, source=preview['source']))
+            form_url = 'https://airtable.com/appB0CX2YVdBq18jB/shrCdaNj2xRMOVROe?' + urlencode(values)
+        return page('tidal-request.html', plan=planning.plan(plan_id), album_id=album_id,
+                    fields=fields, form_url=form_url, prepared_token=prepared_token)
+
     @app.get('/plans/<plan_id>/albums/<int:album_id>/editions')
     @protected
     def editions_page(plan_id, album_id):

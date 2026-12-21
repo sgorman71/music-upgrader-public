@@ -230,6 +230,21 @@ class MetadataService:
         positive_id(album_id)
         return self._load(('album', album_id), 300, refresh, lambda: self._summary(self.lidarr.album(album_id)))
 
+    def tidal_request_metadata(self, album_id):
+        """Optional catalog request facts, separate from edition verification evidence."""
+        a = self.lidarr.album(positive_id(album_id))
+        summary = self._summary(a)
+        releases = [r for r in rows(a.get('releases') or []) if r.get('monitored') is True]
+        release = releases[0] if len(releases) == 1 else {}
+        labels = release.get('label') or []
+        label = ', '.join(dict.fromkeys(x.strip() for x in labels if isinstance(x, str) and x.strip())) if isinstance(labels, list) else ''
+        date = summary.get('release_date') or ''
+        year = date[:4] if len(date) >= 4 and date[:4].isdigit() and date[:4] != '0001' else ''
+        return {'fields': {'artist': summary['artist'], 'album': summary['title'], 'country': '',
+                           'label': label, 'year': year, 'distributor': ''},
+                'source': {'album_id': album_id, 'musicbrainz_album_id': text(a.get('foreignAlbumId')),
+                           'musicbrainz_release_id': text(release.get('foreignReleaseId'))}}
+
     def library_snapshot(self, album_id, refresh=False):
 
         def fetch():
