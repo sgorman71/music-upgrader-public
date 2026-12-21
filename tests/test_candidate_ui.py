@@ -13,6 +13,9 @@ class CandidateTemplateTests(unittest.TestCase):
             html=render_template('candidates.html',csrf='fixture',scan={'id':'scan','state':'complete','completed':1,'total':1,'items':[item]})
         self.assertIn('name="album_ids" value="7"',html)
         self.assertIn('/candidates/scan/plans',html)
+        self.assertLess(html.index('Create plan from selected albums'),html.index('<table'))
+        self.assertNotIn('View processing status',html)
+        self.assertNotIn('Queue Tidal recheck',html)
         self.assertIn('&lt;artist&gt;',html)
         self.assertIn('16-bit',html)
         self.assertNotIn('Accept import',html)
@@ -49,8 +52,8 @@ class CandidateTemplateTests(unittest.TestCase):
         self.assertNotIn('3 failed', html)
         for removed in ('Recheck previously imported', 'Resume scan', 'checks finished', 'scan-controls'):
             self.assertNotIn(removed, html)
-        self.assertIn('Queue Tidal recheck', html)
-        self.assertIn('View processing status', html)
+        self.assertNotIn('Queue Tidal recheck', html)
+        self.assertNotIn('View processing status', html)
 
     def test_unresolved_error_and_retry_hold_are_visible(self):
         app=Flask(__name__,template_folder=str(Path(__file__).resolve().parents[1]/'src/music_upgrader/templates'))
@@ -61,7 +64,7 @@ class CandidateTemplateTests(unittest.TestCase):
             html=render_template('candidates.html',csrf='fixture',scan={'id':'scan','state':'running','items':[item],'total':1})
         for text in ('Lidarr','library','invalid metadata','UTC failure time','Automatic retries paused after three failures'):
             self.assertIn(text,html)
-        self.assertIn('Queue Tidal recheck',html)
+        self.assertNotIn('Queue Tidal recheck',html)
 
     def test_pending_tidal_request_replaces_stale_matching_explanation(self):
         app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1]/'src/music_upgrader/templates'))

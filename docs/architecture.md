@@ -72,7 +72,7 @@ The coordinator maintains a current Lidarr album/file metadata cache and persist
 
 Tidal discovery uses the saved file baseline and reads full track identity when matching. Missing or stale baselines wait for Lidarr without spending a new catalog batch slot. Quality-only changes reevaluate saved matching catalog evidence locally; identity changes queue normal catalog work. Local reevaluation never advances Tidal check dates, request counts or throughput history. Old combined-check history remains legacy evidence rather than newly measured Tidal-only activity.
 
-Candidates contains results, filters and plan selection, with a link to Status and an explicit Queue Tidal recheck action. Status separates Lidarr freshness from Tidal scheduling, history, cooldowns and request activity. Startup automatically queues discovery.
+Candidates contains results, filters and plan selection, with Create plan above the table. Rechecks continue automatically under the saved discovery schedule. Status separates Lidarr freshness from Tidal scheduling, history, cooldowns and request activity. Startup automatically queues discovery.
 
 Discovery/login preferences, per-batch settings snapshots and hashed persistent browser sessions survive restarts. Connection credentials remain outside SQLite in an owner-only atomic configuration file. A shared-read/exclusive-write configuration gate keeps normal workers concurrent while switching all clients only at idle. Origin changes invalidate current discovery projections and refresh library inventory; historical snapshots and external-operation history remain intact.
 

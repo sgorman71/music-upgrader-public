@@ -106,7 +106,7 @@ class StatusTests(unittest.TestCase):
         for window in ('24h','7d'):
             with self.subTest(window=window),app.test_request_context('/status?range='+window):
                 html=render_template('status.html',coverage={},activity={},metrics={'window':window,'chart_history':rows,'backlog_transition':{'fraction':.5,'label':'Definition changed approximately 8:27 AM EST'}})
-                for text in ('Tidal checks completed','Verified Tidal','Legacy recorded','Estimated historical','Awaiting first successful Tidal check','chart-definition-marker','approximately 8:27 AM EST','legacy no recorded attempt','awaiting first success'):
+                for text in ('Tidal checks completed','Verified Tidal','Legacy recorded','Estimated historical','Albums without a recorded discovery check','chart-definition-marker','approximately 8:27 AM EST','legacy no recorded attempt','awaiting first success'):
                     self.assertIn(text,html)
                 self.assertNotIn('Actual dates',html)
                 self.assertEqual(html.count('class="status-card chart-card"'),2)

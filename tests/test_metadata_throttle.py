@@ -151,4 +151,4 @@ class ScanDeferralTests(unittest.TestCase):
         scan = self.auto.start_scan(); self.remaining = 7
         page = client.get('/candidates?scan_id=' + scan['id'], headers=auth).text
         self.assertNotIn('paused for 7 seconds', page)
-        self.assertIn('View processing status', page)
+        self.assertNotIn('View processing status', page)

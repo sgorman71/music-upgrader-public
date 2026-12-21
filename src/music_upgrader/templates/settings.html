@@ -4,8 +4,7 @@
 <h2>Settings</h2>
 {% if settings_message %}<p role="status">{{settings_message}}</p>{% endif %}
 {% if settings_error %}<p role="alert">{{settings_error}}</p>{% endif %}
-<section aria-labelledby="discovery-settings"><h3 id="discovery-settings">Settings</h3>
-<h4>Tidal discovery</h4>
+<section aria-labelledby="discovery-settings"><h3 id="discovery-settings">Tidal Discovery</h3>
 <form method="post" action="/settings/discovery">
 <input type="hidden" name="csrf" value="{{csrf}}">
 {% for key,label,minimum,maximum in [('albums_per_batch','Albums per batch',1,100),('wait_min_minutes','Minimum batch wait (minutes)',1,1440),('wait_max_minutes','Maximum batch wait (minutes)',1,1440),('request_spacing_seconds','Minimum request spacing (seconds)',1,300),('requests_per_batch','Maximum requests per batch',1,1000),('recheck_days','Recheck catalog results after (days)',1,365)] %}
@@ -15,7 +14,7 @@
 <p>Changes apply to the next batch. Active cooldowns and saved waits remain in force. Automatic backoff and upstream retry delays always apply.</p>
 <button class="button-primary">Save discovery settings</button>
 </form></section>
-<section aria-labelledby="connection-config"><h3 id="connection-config">Config</h3>
+<section aria-labelledby="connection-config"><h3 id="connection-config">Configuration</h3>
 <p>URLs must be service origins, including the port when needed. Connection changes require idle downloads and imports. Blank API-key fields retain saved keys.</p>
 <form method="post" action="/settings/config" autocomplete="off">
 <input type="hidden" name="csrf" value="{{csrf}}">
@@ -29,7 +28,7 @@
 <button formaction="/settings/test-tidarr">Test Tidarr connection</button>
 {% else %}<p>Connection changes are unavailable in this instance.</p>{% endif %}
 </form></section>
-<section aria-labelledby="account"><h3 id="account">Account</h3>
+<section aria-labelledby="account"><h3 id="account">Accounts</h3>
 <form method="post" action="/settings/session">
 <input type="hidden" name="csrf" value="{{csrf}}">
 <label>Stay logged in for<select name="login_duration">{% for seconds,label in [(3600,'1 hour'),(28800,'8 hours'),(86400,'24 hours'),(604800,'7 days'),(2592000,'30 days')] %}<option value="{{seconds}}" {% if login_duration == seconds %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
