@@ -207,20 +207,8 @@ class AutomationService:
             source.search_editions(library['artist']+' '+library['title'], refresh=True)
         self._last_library = library
         self._lookup_stage = 'search'
-        page = {'items': [source.tidal_snapshot(suggested_tidal_id)], 'total': 1} if suggested_tidal_id else source.search_editions(library['artist']+' '+library['title'])
-        matches=[]
-        for item in page['items']:
-            if label(item['title']) != label(library['title']) or label(item['artist']) != label(library['artist']): continue
-            self._lookup_stage = 'edition'
-            tidal=source.tidal_snapshot(item['id'], refresh=True) if getattr(self, '_refresh_match', False) else source.tidal_snapshot(item['id'])
-            self._lookup_stage = 'matching'
-            comparison=self.planning.compare(library,tidal)
-            if comparison['requires_review']: continue
-            if any(label(row['library']['title']) != label(row['tidal']['title']) or label(row['library'].get('version')) != label(row['tidal'].get('version')) or row['delta_ms'] is None or abs(row['delta_ms'])>2000 for row in comparison['rows']): continue
-            matches.append(tidal)
-        if len(matches)!=1 or page['total']>len(page['items']):
-            return {'state':'needs_review','reason':'No unique complete edition match; choose a Tidal edition.','library':library}
-        return {'state':'matched','reason':'Artist, album, version and complete track listing match.','library':library,'tidal':matches[0]}
+        from .edition_matching import match_editions
+        return match_editions(self, source, library, suggested_tidal_id)
 
     def start_scan(self, include_previous=False):
         identifier=str(uuid.uuid4())

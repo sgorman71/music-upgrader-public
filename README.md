@@ -98,3 +98,5 @@ Status charts share a consistent plot area and align bars and observations to ti
 Settings contains **Tidal Discovery**, **Configuration**, and **Accounts**. The Status backlog chart counts albums without a recorded discovery check; complete manual edition comparisons update discovery history and the backlog using their original observation dates. Reopening cached evidence does not make it fresh.
 
 Manual Tidal album comparisons are recorded separately from HTTP request counts. Complete mismatched or lossy editions still establish a successful lookup, without making them eligible for download. Saved plan evidence is reconciled with historical provenance; existing graph snapshots are preserved.
+
+Edition matching searches up to ten catalog pages and retains candidate rejection reasons under **Matching details**. Searches beyond that bound remain review-required. Track titles normalize apostrophes, dotted initials and trailing parenthesized featured credits. Release/version labels, track coverage, explicit flags, lossless requirements and the two-second duration limit remain enforced.

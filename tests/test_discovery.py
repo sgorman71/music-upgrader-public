@@ -6,7 +6,7 @@ class DiscoveryTests(unittest.TestCase):
     def match(self, count=1, delta=0, title='Song'):
         lib={'artist':'Artist','title':'Album'}
         tidal={'id':1,'artist':'Artist','title':'Album'}
-        source=SimpleNamespace(library_snapshot=lambda aid:lib, search_editions=lambda q:{'items':[tidal]*count,'total':count}, tidal_snapshot=lambda aid:tidal)
+        source=SimpleNamespace(library_snapshot=lambda aid:lib, search_editions=lambda q:{'items':[dict(tidal,id=i+1) for i in range(count)],'total':count}, tidal_snapshot=lambda aid:tidal)
         planning=SimpleNamespace(service=None,_source=lambda:source,compare=lambda l,t:{'requires_review':False,'rows':[{'library':{'title':'Song'},'tidal':{'title':title},'delta_ms':delta}]})
         return AutomationService(planning).match(1)
     def test_unique_match(self):self.assertEqual(self.match()['state'],'matched')
